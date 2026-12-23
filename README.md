@@ -1,18 +1,39 @@
-# Collaborative workspace
+# Folio • Collaborative workspace
 
-A shared text editor built one independently testable feature at a time. This repository starts with the deployment foundation. See [the architecture decision](infra/architecture.md) for the stack and its trade-offs.
+The first feature is display-name sign-in. React and TypeScript run in the browser. Fastify on Node.js serves both the production assets and the session API. PostgreSQL 16 persists names and active sessions.
 
-## Delivery rule
+## Run locally
 
-Each feature must pass local tests, GitHub Actions, a private deployment and a smoke test against the deployed revision before work moves on. Never use real documents or passwords for this name-only demo.
+With Docker and Compose v2 installed, run the following from the repository root.
 
-## Roadmap
+```sh
+docker compose up --build -d --wait
+```
 
-1. Display-name sign-in, session recovery and sign-out.
-2. Private documents and server-authorized sharing.
-3. Concurrent editing and presence, then offline recovery.
-4. Anchored threads, per-user undo, Markdown export and version recovery.
+Visit [the local workspace](http://127.0.0.1:8080). On machines with the standalone Compose binary use `docker-compose`. Set WORKSPACE_PORT before running Compose if port 8080 is busy. The database is reachable only within the Compose network. Its named volume survives `docker compose down`.
+
+Try signing in as Ravi in one browser and ravi in a separate private window. The second window should report a conflict. Refresh the first window, sign out, and retry in the second. The original spelling should return.
+
+**Use test names and dummy data only.** Per the assignment, a display name is the only credential. Once a session expires or signs out, anyone with the name can take over the account. Closing the browser alone does not free it. Sessions last 12 hours. Local HTTP is enabled only for the Compose demo.
+
+## Verify
+
+Use Node.js 22.16+ and a running Compose stack for the integration checks.
+
+```sh
+npm ci
+npm run check
+node tests/smoke.mjs
+npx playwright install chromium
+npx playwright test tests/browser.spec.ts
+```
+
+For another port, set BASE_URL to the full localhost URL before the last two tests. GitHub Actions repeats these checks with a fresh PostgreSQL database on each push and pull request. Deployment is separate and private. See [architecture and rollout](infra/architecture.md).
+
+## Sync, offline edits and conflicts
+
+These are planned for the editor increment. The current release covers sessions only. CodeMirror 6 will edit a Yjs shared text. WebSockets deliver changes. IndexedDB keeps offline changes local per user and document. On reconnect the server must recheck permissions before exchanging missing updates. Yjs orders concurrent insertions deterministically and tolerates duplicate updates. Collaborators can still disagree about meaning, so the product must preserve version history. A revoked writer's pending edits must never be silently accepted as saved.
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex helped analyze the screen guide, identify edge cases, compare synchronization approaches and draft the infrastructure and test plan. This made the distinction between durable state, presence and permissions explicit. Update this disclosure as the work evolves.
+OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Fastify code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks.

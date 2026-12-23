@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import './style.css'
+
+function Workspace() {
+  const [name, setName] = useState('')
+  const [active, setActive] = useState<string | null>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef(false)
+
+  const session = useCallback(async (action: 'load' | 'join' | 'leave', displayName?: string) => {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(action === 'leave' ? '/api/sign-out' : '/api/session', {
+        method: action === 'load' ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Workspace': '1' },
+        body: action === 'load' ? undefined : JSON.stringify({ displayName })
+      })
+      const result = await response.json()
+      if (response.ok) {
+        setActive(result.displayName)
+        if (action !== 'load' || result.displayName) setName('')
+      } else {
+        setError(response.status >= 500 ? 'The workspace is unavailable. Please try again.' : result.error)
+      }
+    } catch {
+      setError('Could not reach the workspace. Check your connection and try again.')
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const reload = () => void session('load')
+    reload()
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [session])
+
+  return <section>
+    <div className="brand">
+      <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
+        <rect y="6" x="2" width="19" height="24" rx="4" fill="#abbfff" transform="rotate(-9 11 18)"/>
+        <rect x="8" y="1" width="21" height="26" rx="4" fill="#3159df"/>
+        <path d="M13 9H24 M13 14H21 M13 19H18" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+      </svg>Folio
+    </div>
+    {active === undefined ? (
+      error ? <button onClick={() => session('load')}>Try again</button> : <p role="status">Opening your workspace…</p>
+    ) : active ? <>
+      <h1>Welcome, {active}</h1>
+      <p>You're signed in to your workspace.</p>
+      <button disabled={busy} onClick={() => session('leave')}>Sign out</button>
+    </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
+      <h1>Join the workspace</h1>
+      <p>Use your display name to start or return to your account.</p>
+      <label htmlFor="name">Display name</label>
+      <input id="name" value={name} placeholder="Your name" autoComplete="nickname" required
+        aria-invalid={!!error} aria-describedby={error ? 'message' : undefined}
+        onChange={event => { setName(event.target.value); setError('') }} />
+      <button disabled={busy || !name.trim()}>{busy ? 'Joining…' : 'Continue'} <span aria-hidden="true">→</span></button>
+    </form>}
+    {error && <p id="message" role="alert">{error}</p>}
+    <small>Demo workspace · Sign out to release your name. Anyone can return with it after sign-out or expiry.</small>
+  </section>
+}
+
+createRoot(document.getElementById('app')!).render(<Workspace />)
