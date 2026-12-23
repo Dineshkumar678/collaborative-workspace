@@ -37,3 +37,13 @@ These are planned for the editor increment. The current release covers sessions 
 ## AI assistance
 
 OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Fastify code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks.
+
+## Private deployment check
+
+Authorized maintainers can run the following from an authenticated Google Cloud CLI, then open [the local proxy](http://localhost:8081).
+
+```sh
+gcloud run services proxy folio --project=folio-collab-dk-1223 --region=asia-south1 --port=8081
+```
+
+In a second terminal run `BASE_URL=http://localhost:8081 node tests/smoke.mjs`. The smoke test creates a throwaway account, exercises the duplicate claim and signs out. The health endpoint is `/api/health`. A direct anonymous request to the service should be denied. The live site requires Cloud Run invocation rights in addition to the demo's own sign-in.

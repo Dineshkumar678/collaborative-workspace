@@ -26,7 +26,7 @@ services:
       LOCAL_HTTP: "true"
     ports: ["127.0.0.1:${WORKSPACE_PORT:-8080}:8080"]
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1))"]
       interval: 3s
       timeout: 3s
       retries: 15

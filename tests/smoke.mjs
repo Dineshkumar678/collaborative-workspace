@@ -18,7 +18,7 @@ async function verify(response) {
   const expired = await fetch(base + '/api/session', { headers: { cookie } })
   assert.deepEqual(await expired.json(), {displayName: null})
 }
-assert.equal((await fetch(base + '/healthz')).status, 200)
+assert.equal((await fetch(base + '/api/health')).status, 200)
 assert.match(await (await fetch(base)).text(), /Folio/)
 const results = await Promise.all([join(name), join(name)])
 assert.deepEqual(results.map(r => r.status).sort(), [200,409])

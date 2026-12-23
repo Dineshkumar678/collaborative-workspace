@@ -14,7 +14,7 @@ export function createApp(accounts: Accounts, secure: boolean) {
     if (request.method === 'POST' && request.headers['x-workspace'] !== '1')
       return reply.code(403).send({ error: 'Use the workspace to submit this request.' })
   })
-  app.get('/healthz', async () => ({ ok: true }))
+  app.get('/api/health', async () => ({ ok: true }))
   app.get('/api/session', async request => {
     const user = await auth.current(request.cookies.workspace)
     return { displayName: user?.displayName ?? null }

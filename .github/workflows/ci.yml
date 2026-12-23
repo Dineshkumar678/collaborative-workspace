@@ -16,8 +16,7 @@ jobs:
       - run: npm run check
       - run: docker compose up --build -d --wait
       - run: node tests/smoke.mjs
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/browser.spec.ts
+      - run: CHROME=1 npx playwright test tests/browser.spec.ts
       - if: failure()
         run: docker compose logs --tail 80
       - if: always()
