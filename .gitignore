@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env*
+*.pem
+*.key
+*credentials*.json
+*account*.json
+*.log
+.DS_Store
+coverage/
+playwright-report/
+test-results/
+.firebase/
