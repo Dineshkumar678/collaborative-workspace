@@ -19,7 +19,14 @@ try {
   try {
     const history = async () => (await db.query('SELECT name FROM schema_migrations ORDER BY id')).rows.map(r => r.name)
     // Concurrent cold starts should apply each packaged file exactly once.
-    await Promise.all([migrate(undefined, schema), migrate(undefined, schema)])
+    const previousOptions = process.env.PGOPTIONS
+    process.env.PGOPTIONS = '-c search_path=' + schema
+    try {
+      await Promise.all([migrate(), migrate()])
+    } finally {
+      if (previousOptions === undefined) delete process.env.PGOPTIONS
+      else process.env.PGOPTIONS = previousOptions
+    }
     assert.deepEqual((await history()).slice(0, 2), ['001_create_users', '002_create_documents'])
     const owner = uuidv7()
     await db.query("INSERT INTO users(id, display_name) VALUES ($1, 'Priya')", [owner])

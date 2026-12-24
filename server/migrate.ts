@@ -1,16 +1,24 @@
 import { runner } from 'node-pg-migrate'
 import { resolve } from 'node:path'
+import { Client } from 'pg'
 
-export function migrate(dir = resolve('migrations'), schema = 'public') {
-  return runner({
-    // pg reads the same PG* environment variables as the API pool.
-    databaseUrl: { connectionTimeoutMillis: 10000 },
-    dir,
-    schema,
-    migrationsTable: 'schema_migrations',
-    direction: 'up',
-    singleTransaction: false,
-    advisoryLockMode: 'wait',
-    checkOrder: true,
-  })
+export async function migrate(dir = resolve('migrations'), schema?: string) {
+  const db = new Client({ connectionTimeoutMillis: 10000 })
+  await db.connect()
+  try {
+    const activeSchema = schema ?? (await db.query('SELECT current_schema() AS name')).rows[0].name
+    if (!activeSchema) throw new Error('The application database role needs an active schema.')
+    return await runner({
+      dbClient: db,
+      dir,
+      schema: activeSchema,
+      migrationsTable: 'schema_migrations',
+      direction: 'up',
+      singleTransaction: false,
+      advisoryLockMode: 'wait',
+      checkOrder: true,
+    })
+  } finally {
+    await db.end()
+  }
 }
