@@ -6,6 +6,8 @@
 !tsconfig*.json
 !vite.config.ts
 !web/
+!migrations/
+!migrations/**
 !server/
 !tests/
 !web/**

@@ -9,7 +9,10 @@ test('two browser sessions, collision, reload and release', async ({browser, pag
     await client.goto(process.env.BASE_URL || 'http://127.0.0.1:8080')
     await client.getByLabel('Display name').fill(name)
     await client.getByRole('button', { name:/Continue/ }).click()
-    if (client === page) await expect(page.getByRole('heading')).toContainText(name)
+    if (client === page) {
+      await expect(page.getByRole('heading')).toContainText(name)
+      await expect(page.getByText('Your document list is empty.')).toBeVisible()
+    }
   }
   await expect(mobile.getByRole('alert')).toContainText('signed in')
   await page.reload()
@@ -21,4 +24,163 @@ test('two browser sessions, collision, reload and release', async ({browser, pag
   await mobile.getByRole('button', { name: 'Sign out' }).click()
   await expect(mobile.getByLabel('Display name')).toBeVisible()
   await mobile.close()
+})
+
+test('dashboard retries, retains the last list on a failed refresh and handles expiry', async ({page}) => {
+  const name = 'List-' + randomUUID().slice(0, 8)
+  let calls = 0
+  await page.route('**/api/documents', route => {
+    calls++
+    if (calls === 1 || calls === 3) return route.fulfill({status: 503})
+    if (calls === 4) return route.fulfill({status: 401})
+    return route.fulfill({json: {documents: [{
+      id: 'sample', title: 'Meeting notes', role: 'viewer', owner: {id:'owner', displayName:'Priya'},
+      updatedAt: new Date(Date.now() - 120000).toISOString(), onlineUsers: []
+    }]}})
+  })
+  await page.goto(process.env.BASE_URL || 'http://127.0.0.1:8080')
+  await page.getByLabel('Display name').fill(name)
+  await page.getByRole('button', { name:/Continue/ }).click()
+  await expect(page.getByRole('alert')).toContainText('load your documents')
+  await expect(page.getByText('Your document list is empty.')).toHaveCount(0)
+  await page.getByRole('button', {name:'Try again'}).click()
+  await expect(page.getByText('Meeting notes')).toBeVisible()
+  await expect(page.locator('time')).toContainText('2 minutes ago')
+  await page.getByRole('button', {name:'Refresh'}).click()
+  await expect(page.getByRole('alert')).toContainText('outdated')
+  await expect(page.getByText('Meeting notes')).toBeVisible()
+  await page.getByRole('button', {name:'Try again'}).click()
+  await expect(page.getByLabel('Display name')).toBeVisible()
+  await expect(page.getByText('Meeting notes')).toHaveCount(0)
+})
+
+test('new documents are private, distinct and persistent', async ({page, browser}) => {
+  const base = process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const other = await browser.newPage()
+  for (const client of [page, other]) {
+    await client.goto(base)
+    await client.getByLabel('Display name').fill('User-' + randomUUID().slice(0, 8))
+    await client.getByRole('button', {name:/Continue/}).click()
+    await expect(client.getByText('Your document list is empty.')).toBeVisible()
+  }
+  const ids = []
+  for (let i = 0; i < 2; i++) {
+    const result = page.waitForResponse(r => r.url().endsWith('/api/documents') && r.request().method() === 'POST')
+    await page.getByRole('button', {name:'New document'}).click()
+    const response = await result
+    expect(response.status()).toBe(201)
+    ids.push((await response.json()).id)
+    await expect(page.getByRole('heading', {name:'Untitled document'})).toBeVisible()
+    await page.getByRole('button', {name:/All documents/}).click()
+  }
+  expect(ids[0]).not.toBe(ids[1])
+  await page.reload()
+  await expect(page.getByText('Untitled document')).toHaveCount(2)
+  await other.reload()
+  await expect(other.getByText('Your document list is empty.')).toBeVisible()
+  await other.close()
+})
+
+test('owner renames a private document and another account cannot change it', async ({page, browser}) => {
+  const base = process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const other = await browser.newPage()
+  for (const client of [page, other]) {
+    await client.goto(base)
+    await client.getByLabel('Display name').fill('User-' + randomUUID().slice(0, 8))
+    await client.getByRole('button', {name:/Continue/}).click()
+    await expect(client.getByText('Your document list is empty.')).toBeVisible()
+  }
+  const created = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/documents'))
+  await page.getByRole('button', {name:'New document'}).click()
+  const {id} = await (await created).json()
+  const url = base + '/api/documents/' + id
+  const headers = {'X-Workspace':'1'}
+  expect((await other.request.patch(url, {headers, data:{title:'Forbidden'}})).status()).toBe(403)
+  expect((await page.request.patch(url, {headers, data:{title:'   '}})).status()).toBe(400)
+  await page.getByRole('button', {name:'Rename'}).click()
+  await page.getByLabel('Document title').fill('  Budget report  ')
+  await page.getByRole('button', {name:'Save'}).click()
+  await expect(page.getByRole('heading', {name:'Budget report'})).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Budget report')).toBeVisible()
+  await other.close()
+})
+
+test('deletion requires confirmation and persists across reload', async ({page}) => {
+  await page.goto(process.env.BASE_URL || 'http://127.0.0.1:8080')
+  await page.getByLabel('Display name').fill('Owner-' + randomUUID().slice(0,8))
+  await page.getByRole('button', {name:/Continue/}).click()
+  await page.getByRole('button', {name:'New document'}).click()
+  const remove = page.getByRole('button', {name:'Delete'})
+  page.once('dialog', dialog => dialog.dismiss())
+  await remove.click()
+  await expect(page.getByRole('heading', {name:'Untitled document'})).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await remove.click()
+  await expect(page.getByText('Your document list is empty.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Your document list is empty.')).toBeVisible()
+})
+
+test('a lost creation response refreshes the list without a second POST', async ({page}) => {
+  let submissions = 0
+  await page.route('**/api/documents', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    submissions++
+    await route.fetch()
+    await route.abort()
+  })
+  await page.goto(process.env.BASE_URL || 'http://127.0.0.1:8080')
+  await page.getByLabel('Display name').fill('Lost-' + randomUUID().slice(0,8))
+  await page.getByRole('button', {name:/Continue/}).click()
+  await page.getByRole('button', {name:'New document'}).click()
+  await expect(page.getByRole('alert')).toContainText('confirm the change')
+  await expect(page.getByRole('button', {name:'Untitled document'})).toHaveCount(1)
+  expect(submissions).toBe(1)
+})
+
+test('a second dashboard tab follows create, rename and deletion', async ({page, context}) => {
+  const base = process.env.BASE_URL || 'http://127.0.0.1:8080'
+  await page.goto(base)
+  await page.getByLabel('Display name').fill('Tabs-' + randomUUID().slice(0,8))
+  await page.getByRole('button', {name:/Continue/}).click()
+  await expect(page.getByText('Your document list is empty.')).toBeVisible()
+  const other = await context.newPage()
+  await other.goto(base)
+  await expect(other.getByText('Your document list is empty.')).toBeVisible()
+  await page.getByRole('button', {name:'New document'}).click()
+  await expect(other.getByText('Untitled document')).toBeVisible()
+  await page.getByRole('button', {name:'Rename'}).click()
+  await page.getByLabel('Document title').fill('Updates')
+  await page.getByRole('button', {name:'Save'}).click()
+  await expect(other.getByText('Updates')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', {name:'Delete'}).click()
+  await expect(other.getByText('Your document list is empty.')).toBeVisible()
+})
+
+test('reconnect fetches changes missed by an open dashboard', async ({ page }) => {
+  const base = process.env.BASE_URL || 'http://127.0.0.1:8080'
+  let connections = 0
+  await page.routeWebSocket('**/api/dashboard', socket => {
+    connections++
+    socket.send(JSON.stringify({ type: 'ready' }))
+    if (connections === 1) setTimeout(() => void socket.close({code: 1012}), 400)
+  })
+  let requests = 0
+  await page.route('**/api/documents', async route => {
+    requests++
+    const documents = requests === 1 ? [] : [{
+      id: 'sample', title: 'While away', role:'viewer', owner:{ id:'id', displayName:'Alex' },
+      updatedAt: new Date().toISOString(), onlineUsers:[]
+    }]
+    await route.fulfill({json:{documents}})
+  })
+  await page.goto(base)
+  await page.getByLabel('Display name').fill('Rejoin-' + randomUUID().slice(0,8))
+  await page.getByRole('button', {name:/Continue/}).click()
+  await expect(page.getByText('Your document list is empty.')).toBeVisible()
+  await expect(page.getByText('While away')).toBeVisible()
+  expect(connections).toBe(2)
+  expect(requests).toBe(2)
 })

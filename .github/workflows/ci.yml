@@ -15,6 +15,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: docker compose up --build -d --wait
+      - run: docker compose exec -T app node --input-type=module < tests/migrations.mjs
       - run: node tests/smoke.mjs
       - run: CHROME=1 npx playwright test tests/browser.spec.ts
       - if: failure()

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Dashboard } from './Dashboard'
 import './style.css'
 
 function Workspace() {
@@ -42,7 +43,9 @@ function Workspace() {
     return () => window.removeEventListener('focus', reload)
   }, [session])
 
-  return <section>
+  const expired = useCallback(() => setActive(null), [])
+  return <section className={active ? 'workspace' : undefined}>
+    <header>
     <div className="brand">
       <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
         <rect y="6" x="2" width="19" height="24" rx="4" fill="#abbfff" transform="rotate(-9 11 18)"/>
@@ -50,12 +53,12 @@ function Workspace() {
         <path d="M13 9H24 M13 14H21 M13 19H18" stroke="white" strokeWidth="2" strokeLinecap="round"/>
       </svg>Folio
     </div>
+    {active && <button className="quiet" disabled={busy} onClick={() => session('leave')}>Sign out</button>}
+    </header>
     {active === undefined ? (
       error ? <button onClick={() => session('load')}>Try again</button> : <p role="status">Opening your workspace…</p>
     ) : active ? <>
-      <h1>Welcome, {active}</h1>
-      <p>You're signed in to your workspace.</p>
-      <button disabled={busy} onClick={() => session('leave')}>Sign out</button>
+      <Dashboard key={active} name={active} onExpired={expired} />
     </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
       <h1>Join the workspace</h1>
       <p>Use your display name to start or return to your account.</p>
