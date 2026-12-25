@@ -34,4 +34,4 @@ Owner-only rename, no recycle bin, plain Markdown, a session-only undo stack, in
 
 The history illustration shows version numbers and a named automatic save. Our plan uses timestamps and labels, with no author on automatic saves. The guide calls for automatic snapshots and a way to restore. If strict visual parity becomes important, revisit the presentation separately.
 
-The guide covers a connection dropping during an edit. Cold-starting the entire application offline, editing comments offline and resolving the same thread concurrently have no agreed behaviour yet. Avoid advertising them as supported.
+The guide covers a connection dropping during an edit. Sprint 7 also covers reopening previously visited documents without connectivity in the same browser profile. Comment creation and resolution require connectivity.

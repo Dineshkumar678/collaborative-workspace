@@ -88,6 +88,7 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
   app.get('/api/health', (_req, res) => res.json({ ok: true }))
   app.get('/api/session', async (req, res) => {
     const user = await auth.current(req.cookies.workspace)
+    if(user)res.set('X-Session-Expires',String(user.expiresAt))
     res.json({ displayName: user?.displayName ?? null })
   })
   app.post('/api/session', async (req, res) => {
@@ -99,6 +100,7 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
     const result = await auth.claim(name)
     if (!result) return res.status(409).json({ error: 'That name is signed in right now. Choose another name.' })
     res.cookie('workspace', result.cookie, { ...settings, maxAge: sessionSeconds * 1000 })
+    res.set('X-Session-Expires',String(Date.now()+sessionSeconds*1000))
     res.json({ displayName: result.displayName })
   })
   app.post('/api/sign-out', async (req, res) => {

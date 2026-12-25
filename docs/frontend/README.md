@@ -95,3 +95,7 @@ Throttle outgoing cursor changes to about 50–100 ms, sending the latest positi
 | Recovery draft | Access or the underlying version changed. Preserve a separate copy for manual recovery |
 
 Distinguish local persistence failures from ordinary offline editing. Do not reassure the user that a write is safe if browser storage failed. Copy and retry behaviour for storage errors is still open.
+
+## Sprint 7 offline editing
+
+The service worker caches the release shell and its JavaScript and CSS. REST and WebSocket traffic goes to the server. After an offline restart the dashboard uses the last list for the unexpired cached account. The editor loads its IndexedDB replica before opening a socket.

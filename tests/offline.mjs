@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { chromium, expect } from '@playwright/test'
+
+const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+const profile=await mkdtemp(join(tmpdir(),'folio-offline-browser-'))
+const launch=process.env.CHROME ? {channel:'chrome'} : {}
+const browser=await chromium.launch(launch)
+const owner=await browser.newPage()
+const headers={'X-Workspace':'1'}
+const documents=[]
+let writer
+async function startWriter(offline=false){
+  writer=await chromium.launchPersistentContext(profile,{...launch,offline})
+  const page=writer.pages()[0]
+  await page.goto(base)
+  return page
+}
+async function signIn(page,prefix){
+  await page.getByLabel('Display name').fill(prefix+randomUUID().slice(0,8))
+  await page.getByRole('button',{name:/Continue/}).click()
+  await expect(page.getByRole('heading',{name:/documents/})).toBeVisible()
+}
+const content=page=>page.getByLabel('Document content')
+async function saved(page){await expect(page.getByText(/^(owner|editor) · Saved$/)).toBeVisible()}
+async function disconnect(page){
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await writer.setOffline(true)
+  await expect(page.getByText(/editor · Offline/)).toBeVisible()
+}
+async function append(page,value){
+  await content(page).click()
+  await content(page).press('Control+End')
+  await page.keyboard.insertText(value)
+}
+try {
+  await owner.goto(base)
+  await signIn(owner,'Online-')
+  let page=await startWriter()
+  await signIn(page,'Offline-')
+  for(const scenario of ['merge','restore','downgrade','revoke']){
+    const title='Restart '+scenario
+    const create=await owner.request.post(base+'/api/documents',{headers})
+    assert.equal(create.status(),201)
+    const {id}=await create.json()
+    const path=base+'/api/documents/'+id
+    documents.push(path)
+    assert.equal((await owner.request.patch(path,{headers,data:{title}})).status(),200)
+    const link=await (await owner.request.post(path+'/links',{headers,data:{role:'editor'}})).json()
+    assert.equal((await page.request.post(base+'/api/invitations/join',{headers,data:{token:link.token}})).status(),200)
+    await owner.goto(base)
+    await owner.getByRole('button',{name:title,exact:true}).click()
+    await saved(owner)
+    await content(owner).fill('Shared baseline.')
+    await saved(owner)
+    const version=await (await owner.request.post(path+'/versions',{headers,data:{label:'Baseline'}})).json()
+    if(scenario==='downgrade'){
+      const readLink=await (await owner.request.post(path+'/links',{headers,data:{role:'viewer'}})).json()
+      assert.equal((await page.request.post(base+'/api/invitations/join',{headers,data:{token:readLink.token}})).status(),200)
+    }
+    await page.goto(base)
+    await page.getByRole('button',{name:title,exact:true}).click()
+    await expect(content(page)).toContainText('Shared baseline.')
+    await saved(page)
+    await disconnect(page)
+    await append(page,' Offline '+scenario+'.')
+    await expect(page.getByText(/pending changes? on this device/)).toBeVisible()
+    await writer.close()
+
+    await append(owner,' Online update.')
+    await saved(owner)
+    if(scenario==='restore')assert.equal((await owner.request.post(path+'/versions/'+version.id+'/restore',{headers,data:{}})).status(),201)
+    if(scenario==='revoke'||scenario==='downgrade')assert.equal((await owner.request.delete(path+'/links/'+link.id,{headers})).status(),204)
+
+    // A fresh browser process opens its cached application shell without a network.
+    page=await startWriter(true)
+    await page.getByRole('button',{name:title,exact:true}).click()
+    await expect(content(page)).toContainText('Offline '+scenario+'.')
+    await expect(page.getByText(/pending changes? on this device/)).toBeVisible()
+    await writer.setOffline(false)
+    if(scenario==='merge'){
+      await saved(page)
+      for(const client of [page,owner]){
+        await expect(content(client)).toContainText('Offline merge.')
+        await expect(content(client)).toContainText('Online update.')
+      }
+      const checkpoint=await (await owner.request.post(path+'/versions',{headers,data:{label:'Merged'}})).json()
+      const {text}=await (await owner.request.get(path+'/versions/'+checkpoint.id)).json()
+      for(const fragment of ['Shared baseline.','Offline merge.','Online update.'])assert.equal(text.split(fragment).length,2)
+      await expect(page.getByText(/pending changes? on this device/)).toHaveCount(0)
+    }else{
+      const recovery=page.locator('textarea[aria-label="Recovered text"]')
+      await expect.poll(()=>recovery.evaluateAll(fields=>fields.map(f=>f.value))).toContain('Shared baseline. Offline '+scenario+'.')
+      if(scenario==='downgrade'){
+        await expect(page.getByText('viewer · Saved')).toBeVisible()
+        await expect(content(page)).not.toContainText('Offline downgrade.')
+      }
+      await expect(content(owner)).not.toContainText('Offline '+scenario+'.')
+    }
+    console.log('Passed browser restart while offline and reconnect after '+scenario)
+  }
+}finally{
+  for(const url of documents)await owner.request.delete(url,{headers}).catch(()=>{})
+  await writer?.close()
+  await browser.close()
+  await rm(profile,{recursive:true,force:true})
+}

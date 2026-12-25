@@ -40,9 +40,10 @@ node tests/smoke.mjs
 node tests/collaboration.mjs
 npx playwright install chromium
 npx playwright test tests/browser.spec.ts
+node tests/offline.mjs
 ```
 
-The migration test uses a temporary schema in the local Compose database. It intentionally triggers a SQL failure to check rollback and retry. For another port, set BASE_URL to the full localhost URL before the last two tests. GitHub Actions repeats these checks with a fresh PostgreSQL database on each push and pull request. Deployment is separate and private. See [architecture and rollout](infra/architecture.md).
+The migration test uses a temporary schema in the local Compose database. It intentionally triggers a SQL failure to check rollback and retry. For another port, set BASE_URL to the full localhost URL for HTTP and browser tests. GitHub Actions repeats these checks with a fresh PostgreSQL database on each push and pull request. Deployment is separate and private. See [architecture and rollout](infra/architecture.md).
 
 ## Sync, offline edits and conflicts
 
@@ -50,11 +51,15 @@ CodeMirror binds to a Yjs shared text. Each editor sends a state vector when its
 
 The single Cloud Run instance serializes editor messages and link revocation per document. Before accepting an edit it validates the session and looks up the current role in PostgreSQL. It commits the incremental update and document timestamp together, then broadcasts and acknowledges the write. Presence and cursor positions live in memory. The dashboard refreshes on membership and presence changes.
 
-An open tab can keep typing through a connection drop and send missing changes when it reconnects with write access. It also stores a plain-text recovery copy in session storage while edits await acknowledgement. The dashboard exposes retained drafts for copying. Durable IndexedDB synchronization across browser restarts remains scheduled for Sprint 7.
+Previously opened documents can be edited offline in the same browser profile. IndexedDB stores each account’s Yjs state, pending update IDs and latest restoration ID. The pending count appears after local storage commits. The server acknowledges a write after committing it to PostgreSQL. Acknowledging one browser tab clears only the updates it sent.
+
+**Try the restart flow.** Open a shared document online in two browser profiles. Disconnect the first profile, type, and wait for a pending-change count. Close that browser. Edit the document from the second profile. Reopen the first profile while still offline and select the previously opened document. Reconnect and wait for **Saved**. Both edits should appear in both editors.
+
+Offline restart uses a cached application shell, the last dashboard list and an unexpired local session hint. The server checks the session, account, current role and restoration ID when the editor reconnects. If write access ended or someone restored a version, the pending text becomes a copyable **Local recovery draft**. A signed-out or expired account must sign in online again. Offline support covers document text. Comments, sharing and history operations require connectivity. Clearing site data also clears any pending local edits.
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex helped implement and test anchored comments, snapshot compaction, role checks and stale-replica recovery. Codex implemented the sharing workflow, Yjs synchronization, CodeMirror integration and two-user release tests. Codex also helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
+OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex implemented the IndexedDB transactions and browser restart tests for offline merges and recovery drafts. Codex helped implement and test anchored comments, snapshot compaction, role checks and stale-replica recovery. Codex implemented the sharing workflow, Yjs synchronization, CodeMirror integration and two-user release tests. Codex also helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
 
 ## Private deployment check
 

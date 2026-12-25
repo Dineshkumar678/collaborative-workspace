@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
+import { acknowledge, isolate, readReplica, record } from './offline'
 import { History } from './History'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
@@ -27,6 +28,8 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
   const [historyRevision,refreshHistory]=useState(0)
   const [discussionRevision,refreshDiscussions]=useState(0)
   const [,refreshAnchors]=useState(0)
+  const [storageError,setStorageError]=useState(false)
+  const [pendingCount,setPendingCount]=useState(0)
   const [names,setNames] = useState<string[]>([])
   useEffect(()=>{
     const doc = new Y.Doc()
@@ -58,24 +61,41 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     let ws: WebSocket, ready=false, stopped=false, writable=false, dirty=false, seq=0, clock=0
     let retry:number, cursorTimer:number|undefined
     const remote = Symbol('remote')
-    const recoveryKey='folio-draft:'+name+':'+id
-    function recovery() {
-      try {sessionStorage.setItem(recoveryKey,text.toString())} catch { /* Export stays available while this tab is open. */ }
+    const outstanding=new Set<string>()
+    let sent=new Set<string>()
+    let roleName=''
+    function failed(){if(!stopped)setStorageError(true)}
+    function persist(update:Uint8Array,token?:string){
+      return record(name,id,marker.current,roleName,update,token).catch(error=>{failed();throw error})
     }
     function access(value:string) {
+      roleName=value
       writable = value==='owner' || value==='editor'
       setRole(value)
       view.dispatch({effects:permission.reconfigure(permissions(writable))})
-      if (!writable && dirty) { recovery(); setStatus('Local recovery draft saved in this tab') }
+    }
+    function restart(next:string|null){
+      if(stopped)return
+      ready=false;stopped=true;access('');ws?.close()
+      void isolate(name,id,marker.current,next).then(()=>{
+        marker.current=next;setPendingCount(0);setStatus('Reconnecting…');setReplica(v=>v+1)
+      }).catch(()=>{setStorageError(true);setStatus('Recovery storage unavailable')})
     }
     function emit(update:Uint8Array) {
       setStatus('Syncing')
+      sent=new Set(outstanding)
       ws.send(JSON.stringify({type:'update',update:encode(update),seq:++seq}))
     }
     doc.on('update',(update:Uint8Array,origin:unknown)=>{
-      if (origin===remote) return
+      if (origin===remote || stopped) return
+      const token=crypto.randomUUID()
+      outstanding.add(token)
       dirty=true
-      recovery()
+      void persist(update,token).then(()=>{
+        if(stopped)return
+        setPendingCount(outstanding.size)
+        if(!ready)setStatus('Offline')
+      }).catch(()=>{})
       if (ready && writable && ws.readyState===WebSocket.OPEN) emit(update)
     })
     awareness.on('change',(_:unknown,origin:unknown)=>{
@@ -86,30 +106,44 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       },75)
     })
     function connect() {
+      if(stopped)return
+      if(!navigator.onLine){setStatus('Offline');retry=window.setTimeout(connect,1000);return}
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/editor/'+id)
-      ws.onopen=()=>ws.send(JSON.stringify({type:'hello',client:doc.clientID,marker:marker.current,vector:encode(Y.encodeStateVector(doc))}))
+      ws.onopen=()=>ws.send(JSON.stringify({type:'hello',client:doc.clientID,account:name,marker:marker.current,vector:encode(Y.encodeStateVector(doc))}))
       ws.onmessage=e=>{
         const m=JSON.parse(e.data)
         if(m.type==='reset' || m.type==='restored') {
-          if(dirty) sessionStorage.setItem(recoveryKey+':restore:'+Date.now(),text.toString())
-          dirty=false
-          sessionStorage.removeItem(recoveryKey)
-          marker.current=m.marker ?? null
-          ready=false;stopped=true;access('');setStatus('Loading restored version…')
-          setReplica(v=>v+1)
+          restart(m.marker ?? null)
           return
         }
         if(m.type==='versions') refreshHistory(v=>v+1)
         if (m.type==='sync') {
-          Y.applyUpdate(doc,decode(m.update),remote)
+          if(dirty && !['editor','owner'].includes(m.role)){restart(marker.current);return}
+          access(m.role)
+          const update=decode(m.update)
+          Y.applyUpdate(doc,update,remote)
+          void persist(update).catch(()=>{})
           refreshHistory(v=>v+1);refreshDiscussions(v=>v+1)
-          access(m.role); ready=true
+          ready=true
           if (dirty && writable) emit(Y.encodeStateAsUpdate(doc,decode(m.vector)))
           else if (!dirty) setStatus('Saved')
-        } else if (m.type==='update') Y.applyUpdate(doc,decode(m.update),remote)
+        } else if (m.type==='update') {
+          const update=decode(m.update)
+          Y.applyUpdate(doc,update,remote)
+          void persist(update).catch(()=>{})
+        }
         else if (m.type==='ack' && m.seq===seq) {
-          dirty=false; sessionStorage.removeItem(recoveryKey); setStatus('Saved')
-        } else if (m.type==='role' || m.type==='denied') access(m.role || 'viewer')
+          const delivered=sent
+          for(const token of delivered)outstanding.delete(token)
+          dirty=outstanding.size>0
+          void acknowledge(name,id,marker.current,delivered).then(()=>{
+            if(!stopped){setPendingCount(outstanding.size);if(ready && !dirty)setStatus('Saved')}
+          }).catch(failed)
+        } else if (m.type==='role' || m.type==='denied') {
+          if(dirty && !['editor','owner'].includes(m.role)){restart(marker.current);return}
+          access(m.role || 'viewer')
+          void persist(Y.encodeStateAsUpdate(doc)).catch(()=>{})
+        }
         else if (m.type==='discussions') refreshDiscussions(v=>v+1)
         else if (m.type==='presence') {
           const peers:Presence[]=m.peers
@@ -128,16 +162,34 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       }
       ws.onclose=e=>{
         if (stopped) return
-        ready=false
-        if ([4001,4003,1008].includes(e.code)) {access('');setStatus(dirty?'Access ended · local draft retained':'Access ended');return}
+        ready=false;setNames([])
+        if ([4001,4003,1008].includes(e.code)) {
+          access('');setStatus('Access ended')
+          if(e.code===4003)void isolate(name,id,marker.current).catch(failed)
+          return
+        }
         setStatus('Offline'); retry=window.setTimeout(connect,1000)
       }
     }
-    connect()
-    return ()=>{ stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);ws.onmessage=null;ws.close()
+    void readReplica(name,id).then(row=>{
+      if(stopped)return
+      if(row){
+        marker.current=row.marker
+        Y.applyUpdate(doc,row.state,remote)
+        for(const token of row.pending)outstanding.add(token)
+        dirty=outstanding.size>0;setPendingCount(outstanding.size)
+        access(row.role);setStatus(navigator.onLine?'Connecting…':'Offline')
+      }
+      connect()
+    }).catch(()=>{if(!stopped){failed();setStatus('Local storage unavailable')}})
+    function offline(){if(ws && ws.readyState!==WebSocket.CLOSED)ws.close()}
+    window.addEventListener('offline',offline)
+    return ()=>{ window.removeEventListener('offline',offline); stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);if(ws){ws.onmessage=null;ws.close()}
       view.destroy();manager.destroy();awareness.destroy();doc.destroy() }
   },[id,name,replica])
   return <section><p aria-live="polite">{role} · {status}</p>
+    {pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
+    {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
     {names.length>0 && <p>Online: {names.join(', ')}</p>}
     <div className="editor" ref={host}/>
     <div className="actions">{['owner','editor'].includes(role) && <>

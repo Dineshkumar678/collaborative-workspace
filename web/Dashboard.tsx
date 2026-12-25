@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
 
+import {cachedList,draftsFor,reconcile} from './offline'
 import { Sharing } from './Sharing'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
@@ -17,6 +18,13 @@ function lastEdit(value: string, now: number) {
 
 export function Dashboard({ name, onExpired, initial }: { initial?:string, name: string, onExpired: () => void }) {
   const [rows, setRows] = useState<DocumentSummary[]>()
+  const [localDrafts,setLocalDrafts]=useState<Awaited<ReturnType<typeof draftsFor>>>([])
+  useEffect(()=>{
+    let active=true
+    const loadDrafts=()=>void draftsFor(name).then(d=>{if(active)setLocalDrafts(d)}).catch(()=>{})
+    loadDrafts();window.addEventListener('folio-drafts',loadDrafts)
+    return ()=>{active=false;window.removeEventListener('folio-drafts',loadDrafts)}
+  },[name])
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(true)
   const [now, setNow] = useState(Date.now)
@@ -41,20 +49,25 @@ export function Dashboard({ name, onExpired, initial }: { initial?:string, name:
       if (!response.ok) throw new Error('List unavailable')
       const data = await response.json()
       if (!request.signal.aborted) {
+        localStorage.setItem('folio-list:'+name,JSON.stringify(data.documents))
+        void reconcile(name,data.documents).catch(()=>{})
         setRows(data.documents)
         setSelected(id => data.documents.some((d: DocumentSummary) => d.id === id) ? id : undefined)
         setRenaming(id => data.documents.some((d: DocumentSummary) => d.id === id) ? id : undefined)
         setNow(Date.now())
       }
     } catch {
-      if (!request.signal.aborted) setFailed(true)
+      if (!request.signal.aborted) {
+        if(!navigator.onLine)setRows(previous=>previous ?? cachedList(name))
+        setFailed(true)
+      }
     } finally {
       if (pending.current === request) {
         pending.current = null
         setBusy(false)
       }
     }
-  }, [onExpired])
+  }, [onExpired,name])
 
   const refresh = useCallback(() => {
     if (writing.current) refreshPending.current = true
@@ -145,6 +158,7 @@ export function Dashboard({ name, onExpired, initial }: { initial?:string, name:
 
   const current = rows?.find(doc => doc.id === selected)
   const feedback = <>
+    {localDrafts.map(d=><details key={d.key}><summary>Local recovery draft</summary><textarea aria-label="Recovered text" readOnly value={d.text}/></details>)}
     {message && <p role="alert">{message}</p>}
     {failed && <p role="alert">{rows ? 'Couldn’t refresh. This list may be outdated.' : 'Couldn’t load your documents.'}</p>}
     {busy && <p role="status">{rows ? 'Refreshing…' : 'Loading documents…'}</p>}

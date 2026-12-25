@@ -48,3 +48,7 @@ offline work and recovery                    PostgreSQL 16 via pg
 ## Sprint 6
 
 Sprints 5 and 6 add selection-based discussions and version history. The project README includes both walkthroughs.
+
+## Sprint 7 offline editing
+
+Sprint 7 adds offline restart, merge and copyable recovery drafts. See the [restart walkthrough](../README.md#sync-offline-edits-and-conflicts).

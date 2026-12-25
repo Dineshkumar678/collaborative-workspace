@@ -19,6 +19,7 @@ jobs:
       - run: node tests/smoke.mjs
       - run: node tests/collaboration.mjs
       - run: CHROME=1 npx playwright test tests/browser.spec.ts
+      - run: CHROME=1 node tests/offline.mjs
       - if: failure()
         run: docker compose logs --tail 80
       - if: always()

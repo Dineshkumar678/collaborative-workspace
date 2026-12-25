@@ -89,7 +89,7 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
             if (!peer) {
               if (m.type !== 'hello' || !Number.isInteger(m.client) || m.client < 0 || m.client > 0xffffffff) return ws.close(1008)
               const user = await auth.current(cookie)
-              if (!user) return ws.close(4001)
+              if (!user || (m.account!==undefined && m.account!==user.displayName)) return ws.close(4001)
               const access = await role(id,user.id)
               if (!access) return ws.close(4003)
               const marker=(await db.query('SELECT id FROM document_versions WHERE document_id=$1 AND restored_from_id IS NOT NULL ORDER BY id DESC LIMIT 1',[id])).rows[0]?.id ?? null

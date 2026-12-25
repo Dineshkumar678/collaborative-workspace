@@ -31,12 +31,18 @@ function Workspace() {
       })
       const result = await response.json()
       if (response.ok) {
+        if(result.displayName)localStorage.setItem('folio-last-session',JSON.stringify({name:result.displayName,until:Number(response.headers.get('X-Session-Expires'))}))
+        else localStorage.removeItem('folio-last-session')
         setActive(result.displayName)
         if (action !== 'load' || result.displayName) setName('')
       } else {
         setError(response.status >= 500 ? 'The workspace is unavailable. Please try again.' : result.error)
       }
     } catch {
+      if(action==='load' && !navigator.onLine){
+        const cached=JSON.parse(localStorage.getItem('folio-last-session') ?? 'null')
+        if(cached?.until>Date.now()){setActive(cached.name);return}
+      }
       setError('Could not reach the workspace. Check your connection and try again.')
     } finally {
       pending.current = false
@@ -47,11 +53,12 @@ function Workspace() {
   useEffect(() => {
     const reload = () => void session('load')
     reload()
+    window.addEventListener('online', reload)
     window.addEventListener('focus', reload)
-    return () => window.removeEventListener('focus', reload)
+    return () => {window.removeEventListener('online', reload);window.removeEventListener('focus', reload)}
   }, [session])
 
-  const expired = useCallback(() => setActive(null), [])
+  const expired = useCallback(() => {localStorage.removeItem('folio-last-session');setActive(null)}, [])
   return <section className={active ? 'workspace' : undefined}>
     <header>
     <div className="brand">
@@ -85,3 +92,5 @@ function Workspace() {
 }
 
 createRoot(document.getElementById('app')!).render(<Workspace />)
+
+if('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(()=>{})

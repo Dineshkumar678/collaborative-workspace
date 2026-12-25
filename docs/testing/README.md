@@ -93,3 +93,7 @@ Discuss the smallest useful feature and its failure cases, agree on the design, 
 ## Sprint 6
 
 The browser suite checks anchor movement, orphaned quotes, replies, resolution, a real 30-second automatic checkpoint, preview and persisted restoration. The protocol suite exercises role enforcement and stale editor handshakes.
+
+## Sprint 7 offline editing
+
+Run node tests/offline.mjs with BASE_URL pointing at the running workspace. It closes and relaunches a persistent Chromium profile offline. A separate browser edits on the server. The checks cover exact merged text, restoration, editor-to-viewer downgrade and complete revocation.

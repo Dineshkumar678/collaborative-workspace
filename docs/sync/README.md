@@ -2,7 +2,7 @@
 
 [Handbook](../README.md) · [Database](../database/README.md) · [Server responsibilities](../backend/README.md)
 
-The current editor uses Yjs state vectors, PostgreSQL checkpoints and a restore marker. Browser-restart synchronization through IndexedDB remains planned.
+The current editor uses Yjs state vectors, PostgreSQL checkpoints and a restore marker. IndexedDB stores each local replica across browser restarts.
 
 ## Why use Yjs?
 
@@ -34,7 +34,7 @@ Reapplying the same update has no additional effect on the document. This is ide
 3. Persist accepted bytes and touch documents.updated_at in the same transaction. Broadcast committed changes and acknowledge the origin. A failed transaction must not leak a change through a cached live document.
 4. Indicate Saved only when pending local work is durably acknowledged. Applying a remote update must not enqueue it as a new local edit.
 
-**Open protocol work.** Choose message framing, durable pending counts, acknowledgement correlation and retry handling. IndexedDB persistence alone does not say which updates the server committed. A dropped acknowledgement must not inflate the count indefinitely. An offline change is visible only in that browser until synchronized. A second device cannot retrieve it from the server yet.
+Each local update gets a random ID. A single IndexedDB transaction merges its bytes and appends its ID to the pending set. A socket sequence number identifies a transmission. Its acknowledgement removes only the IDs covered by that transmission. A dropped acknowledgement must not inflate the count indefinitely. An offline change is visible only in that browser until synchronized. A second device cannot retrieve it from the server yet.
 
 ## Reconnect decision tree
 
