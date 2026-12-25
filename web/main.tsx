@@ -15,6 +15,7 @@ function Workspace() {
   const [name, setName] = useState('')
   const [active, setActive] = useState<string | null>()
   const [busy, setBusy] = useState(false)
+  const [fieldError,setFieldError]=useState('')
   const [error, setError] = useState('')
   const pending = useRef(false)
 
@@ -22,6 +23,7 @@ function Workspace() {
     if (pending.current) return
     pending.current = true
     setBusy(true)
+    if(action!=='load')setFieldError('')
     setError('')
     try {
       const response = await fetch(action === 'leave' ? '/api/sign-out' : '/api/session', {
@@ -36,7 +38,10 @@ function Workspace() {
         setActive(result.displayName)
         if (action !== 'load' || result.displayName) setName('')
       } else {
-        setError(response.status >= 500 ? 'The workspace is unavailable. Please try again.' : result.error)
+        if(action==='join' && response.status===409 && result.error==='That name is signed in right now. Choose another name.')
+          setFieldError('“'+displayName?.trim()+'” is signed in right now. Choose another name.')
+        else if(action==='join' && response.status===400)setFieldError(result.error)
+        else setError(response.status >= 500 ? 'The workspace is unavailable. Please try again.' : result.error)
       }
     } catch {
       if(action==='load' && !navigator.onLine){
@@ -59,7 +64,7 @@ function Workspace() {
   }, [session])
 
   const expired = useCallback(() => {localStorage.removeItem('folio-last-session');setActive(null)}, [])
-  return <section className={active ? 'workspace' : undefined}>
+  return <section className={active ? 'workspace' : 'signin-card'}>
     <header>
     <div className="brand">
       <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
@@ -79,15 +84,15 @@ function Workspace() {
       <Dashboard key={active+(documentId ?? '')} initial={documentId} name={active} onExpired={expired} />
     </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
       <h1>Join the workspace</h1>
-      <p>Use your display name to start or return to your account.</p>
       <label htmlFor="name">Display name</label>
       <input id="name" value={name} placeholder="Your name" autoComplete="nickname" required
-        aria-invalid={!!error} aria-describedby={error ? 'message' : undefined}
-        onChange={event => { setName(event.target.value); setError('') }} />
-      <button disabled={busy || !name.trim()}>{busy ? 'Joining…' : 'Continue'} <span aria-hidden="true">→</span></button>
+        aria-invalid={!!fieldError} aria-describedby={fieldError ? 'name-error' : undefined}
+        onChange={event => { setName(event.target.value); setFieldError(''); setError('') }} />
+      {fieldError && <p id="name-error" role="alert">{fieldError}</p>}
+      <button disabled={busy || !name.trim()}>{busy ? 'Joining…' : 'Continue'}</button>
     </form>}
     {error && <p id="message" role="alert">{error}</p>}
-    <small>Demo workspace · Sign out to release your name. Anyone can return with it after sign-out or expiry.</small>
+    {active && <small>Demo workspace · Sign out to release your name. Anyone can return with it after sign-out or expiry.</small>}
   </section>
 }
 

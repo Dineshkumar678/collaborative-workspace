@@ -15,6 +15,13 @@ test('two browser sessions, collision, reload and release', async ({browser, pag
     }
   }
   await expect(mobile.getByRole('alert')).toContainText('signed in')
+  const field=mobile.getByLabel('Display name')
+  await expect(field).toHaveAttribute('aria-invalid','true')
+  await expect(field).toHaveAccessibleDescription(new RegExp(name))
+  await expect(mobile.locator('#name + #name-error + button')).toHaveText('Continue')
+  await field.fill(name+'x')
+  await expect(mobile.getByRole('alert')).toHaveCount(0)
+  await field.fill(name)
   await page.reload()
   await expect(page.getByRole('heading')).toContainText(name)
   await page.getByRole('button', { name: 'Sign out' }).click()

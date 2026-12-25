@@ -69,3 +69,12 @@ main { grid-template-columns: minmax(0, 1fr) }
 .avatar { display:inline-grid; place-items:center; min-width:1.8rem; height:1.8rem; border-radius:50%; color:white; font-weight:700; font-size:.8rem; }
 
 .offline-banner { padding:.75rem 1rem; background:#fff4d8; color:#59420d; border-left:3px solid #be8319; border-radius:.25rem; }
+
+.signin-card { width: min(100%, 370px); padding: 26px; border-radius: 10px; box-shadow: none }
+.signin-card .brand { margin-bottom: 24px }
+.signin-card h1 { font-size: 22px; margin-bottom: 18px }
+.signin-card label { color: #536380 }
+.signin-card input { margin: 0; padding: 9px 12px; border-radius: 7px }
+.signin-card input[aria-invalid=true] { border-color: #c1273c }
+.signin-card #name-error { margin: 6px 0 0; line-height: 1.4 }
+.signin-card form > button { margin-top: 17px; padding: 10px 15px; border-radius: 7px }

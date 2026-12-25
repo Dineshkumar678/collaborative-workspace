@@ -143,3 +143,7 @@ Implemented offline text editing across browser restarts. Added transactional pe
 ## Screen guide acceptance checks
 
 Added participant avatars, selection-triggered comment composition and the offline banner. Local two-browser checks measured 13–16 ms for typing, 12 ms for joining, 6 ms for normal departure and 1,466 ms after the last pong. The release suite also checks commenter and viewer controls.
+
+## Screen 1 · Sign-in review
+
+The centered Folio sign-in card follows page 2 of the guide. An active-name error is attached to the display-name input and appears between that field and Continue. Editing the name clears the error.
