@@ -4,6 +4,22 @@
 
 Choose **Docker Compose** for a single-command setup or **Node.js and PostgreSQL** to run the server directly. Both serve the frontend and API from one port. No GCP credentials or external services are required. Commands use Bash or Zsh. On Windows, use WSL with Docker integration for these commands.
 
+## Prebuilt Docker Hub image
+
+For a local demo, start Docker and run the [one-command quick start](README.md#quick-start-with-docker-hub). It downloads the [Compose configuration](compose.hub.yaml) and pulls the public [Folio image](https://hub.docker.com/r/dineshkumar678/folio-workspace) for Linux AMD64 or ARM64. The release tag `6f1b46f` corresponds to [the application source](https://github.com/Dineshkumar678/collaborative-workspace/tree/6f1b46f). The app needs PostgreSQL, so use Compose to start both services together.
+
+To keep the configuration for later, run these commands in a new folder instead.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dineshkumar678/collaborative-workspace/main/compose.hub.yaml -o compose.yaml
+docker compose up -d --wait
+docker compose ps
+```
+
+Open [Folio](http://127.0.0.1:8080). If port 8080 is occupied, use `WORKSPACE_PORT=8090 docker compose up -d --wait` and open port 8090. Use the same port and browser profile to access offline edits. For standalone Compose, replace `docker compose` with `docker-compose`.
+
+Run `docker compose down` from that folder to remove the containers. The named volume retains your data. Run `docker compose up -d --wait` again to restart. The demo uses project name `folio-demo` and its own volume, separate from the source build. PostgreSQL stays inside the Docker network. The included development password and display-name sign-in are for local sample data only.
+
 ## 1. Get the source
 
 Clone the public repository with Git. No GitHub account is required.

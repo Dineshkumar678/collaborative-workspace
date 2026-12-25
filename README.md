@@ -20,6 +20,24 @@ Folio is a collaborative Markdown workspace. Collaborators can edit the same doc
 
 ## Run locally
 
+### Quick start with Docker Hub
+
+With Docker and Compose v2 running, paste this command in Bash, Zsh or WSL.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dineshkumar678/collaborative-workspace/main/compose.hub.yaml | docker compose -f - up -d --wait
+```
+
+Open [Folio](http://127.0.0.1:8080). The [Compose file](compose.hub.yaml) starts the [prebuilt Folio image](https://hub.docker.com/r/dineshkumar678/folio-workspace) and PostgreSQL 16, then Folio applies migrations automatically. You can skip Git, Node.js and the local build. To stop the demo and keep the database, run
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dineshkumar678/collaborative-workspace/main/compose.hub.yaml | docker compose -f - down
+```
+
+Run the quick start again to resume with your saved data. See [setup options](SETUP.md#prebuilt-docker-hub-image) for more details.
+
+### Build from source
+
 Install Git and Docker with Compose v2. Start Docker, then run these commands. The [public repository](https://github.com/Dineshkumar678/collaborative-workspace) can be cloned without signing in. If you received a source archive, extract it and run the last command from the directory containing `compose.yaml`.
 
 ```sh
