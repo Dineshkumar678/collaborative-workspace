@@ -12,10 +12,18 @@
 .copy-link button,.sharing .quiet { background:white; color:#2856d6 }
 .sharing p { margin:12px 0 24px; color:#52617b }
 .sharing .revoke { background:white; border:1px solid #f6bbc6; color:#c51d38; white-space:nowrap }
-.link-actions,.other-links > div { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
+.link-actions,.link-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
 .other-links { margin-top:18px; border-top:1px solid #d7deeb; padding-top:12px; font-size:14px }
-.other-links > div { margin-top:10px }
-.other-links span { text-transform:capitalize; flex:1 1 160px; color:#52617b }
+.other-links > div { margin-top:12px; padding:12px; border:1px solid #dfe5ef; border-radius:12px }
+.link-heading strong { text-transform:capitalize }
+.link-heading time { display:block; color:#596983; font-size:12px }
+.link-heading .revoke { padding:8px 10px; font-size:13px }
+.link-members { margin-top:12px; font-size:13px; color:#52617b }
+.sharing > .link-members { margin:-8px 0 12px }
+.link-members ul { display:flex; flex-wrap:wrap; gap:6px; margin:7px 0 0; padding:0; list-style:none }
+.link-members li { display:flex; align-items:center; gap:7px; max-width:100%; padding:4px 10px 4px 4px; border-radius:17px; background:#f1f4fa; color:#233350; font-weight:500 }
+.link-members .avatar { flex:none; min-width:0; width:24px; height:24px; font-size:12px }
+.link-members li span:last-child { min-width:0; overflow-wrap:anywhere }
 .sharing .revoke:hover { background:#fff1f3 }
 .sharing .share-close:hover,.sharing .quiet:hover,.copy-link button:hover,.share-roles button[aria-pressed=false]:hover { background:#e3eafa }
 .sharing [role=alert] { color:#ad2432 }
@@ -29,4 +37,13 @@
  .sharing,.signin-card.invitation { padding:18px }
  .sharing h2 { font-size:21px }
  .sharing button { font-size:14px }
+}
+.confirmation-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end }
+.confirmation-actions .quiet { color:#33425d; border:1px solid #d8dfeb }
+.confirmation-actions .delete-confirm { background:#c2203d }
+.confirmation-actions .delete-confirm:hover { background:#a31931 }
+.confirmation strong { color:#192132 }
+.confirmation p { max-height:42dvh; overflow:auto; overflow-wrap:anywhere }
+@media(max-width:400px){
+ .confirmation-actions button { flex-grow:1; padding-inline:10px }
 }

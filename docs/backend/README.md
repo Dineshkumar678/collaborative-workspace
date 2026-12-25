@@ -213,3 +213,7 @@ Discussion endpoints under /api/documents/:id/threads use the same document queu
 ## Sprint 6
 
 GET /api/documents/:id/versions lists versions newest first. POST creates a labelled checkpoint. GET /:version returns a read-only text preview. POST /:version/restore appends a restoration and refreshes the room. All version IDs are scoped to the requested document.
+
+### Link membership
+
+Owner-only `GET /api/documents/:id/links` returns each active link’s ID, role, creation time and a sorted `members` array of display names. Left joins keep unused links visible with an empty array. The primary key on `document_access` counts each account once per link. Previewing an invitation does not grant access. Revoking one link leaves other grants intact.

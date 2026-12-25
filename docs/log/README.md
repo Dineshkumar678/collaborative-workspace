@@ -177,3 +177,15 @@ Applied the page 6 behavior to the existing editor toolbar. Preserved the update
 ## Screens 6–10 · Remaining screen guide pages
 
 Updated history, link management, invitation sign-in, offline state and viewer access. The invitation preview includes the document owner’s display name. The editor sends an explicit 403 status with a rejected write. Browser coverage includes long titles, version labels and unbroken paragraphs from 320 to 1440 px, guest sign-in, returning guests, revocation, offline edits and read-only controls.
+
+## Local editor refinements
+
+Selecting a passage reveals a comment button while preserving ordinary copying. Resolved threads keep their messages with a green check and strikethrough. History opens beside the editor. A selected version appears in the document area, with Restore before the avatars for writers. Delete and Restore use the same dialog component as Share. Escape cancels the confirmation and leaves the underlying screen open.
+
+- Added owner-only Rename and Delete actions to the editor sidebar and covered desktop and mobile interactions in Chrome.
+
+- Unified the document menus with pencil and trash icons, a divider and distinct hover and keyboard focus states.
+
+- Added per-link member names, counts and colored initials to Share using existing access grants. No database migration was needed.
+
+- Made posting times visible on comments and replies using the existing timestamp returned by the discussion API.

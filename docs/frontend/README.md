@@ -102,7 +102,7 @@ The service worker caches the release shell and its JavaScript and CSS. REST and
 
 ## Screen guide acceptance checks
 
-The editor and dashboard show participant initials with names in the same color as each person’s cursor. Multiple tabs for an account share its color. Selecting text by mouse or keyboard opens the discussion composer for commenters, editors and owners. The offline banner reassures writers when local recovery storage is available.
+The editor and dashboard show participant initials with names in the same color as each person’s cursor. Multiple tabs for an account share its color. Selecting text leaves copying available. Commenters, editors and owners can click the floating comment button to open the composer. The offline banner reassures writers when local recovery storage is available.
 
 ## Screen 2 · Documents
 
@@ -134,8 +134,16 @@ Export reads the live Yjs text and produces a Markdown file locally. The filenam
 
 ## Screens 6–10
 
-- **Version history** opens in a full-screen dialog. Version numbers follow the document’s chronological history. The selected snapshot stays in view as new saves arrive. The preview sits below the list on narrow screens.
+- **Version history** opens in the right sidebar, with the live document visible until a version is selected. Version numbers follow the document’s chronological history. The selected snapshot stays in view as new saves arrive. On narrow screens the list sits below the preview. A read-only preview leaves the connected editor mounted and hides its editing controls. Restore appears before the avatars for owners and editors.
 - **Sharing** opens a modal with View, Comment and Edit. A token is available to copy only while the issuing editor retains it. Link management uses the link ID. Changing the role selector leaves existing grants unchanged.
 - **Invitations** show the owner, title and role. Open document signs in if needed, joins once and removes the token from the address bar after success.
 - **Offline editing** shows the durable queue count and highlights new local insertions with temporary CodeMirror decorations. Highlights never enter the saved text. Sync and acknowledgement still use Yjs and IndexedDB.
 - **Viewers** get a read-only editor, role badge and access banner. They can preview history and export text. An actual rejected write produces a 403 notice.
+
+Owners can use the three-dot menu beside each document in the editor sidebar to rename it in place or confirm deletion. Managing a different document keeps the current editor open.
+
+### People who joined each link
+
+Share shows the owner the number of people who joined each active link, their names and colored initials. Colors are assigned within the modal and do not indicate online status. Reopening Share or creating another link refreshes membership. An unused link shows “No one has joined yet”.
+
+Each comment and reply shows the server-recorded posting date and time in the reader’s local time zone, including in resolved discussions.

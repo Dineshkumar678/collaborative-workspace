@@ -1,4 +1,5 @@
 import { type ReactNode, useId, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {ConfirmModal} from './Modal'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
 
@@ -49,7 +50,9 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   const [busy, setBusy] = useState(true)
   const [now, setNow] = useState(Date.now)
   const [selected, setSelected] = useState<string | undefined>(initial)
+  const [deleting,setDeleting]=useState<string>()
   const [renaming, setRenaming] = useState<string>()
+  const [sidebarRename,setSidebarRename]=useState(false)
   const [query,setQuery]=useState('')
   const [page,setPage]=useState(1)
   const [draft, setDraft] = useState('')
@@ -132,7 +135,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       }
       if (method === 'DELETE') {
         setRows(previous => previous?.filter(doc => doc.id !== id))
-        setSelected(undefined)
+        setSelected(active=>active===id?undefined:active)
       } else {
         const result = await response.json()
         if (method === 'POST') setSelected(result.id)
@@ -154,7 +157,8 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     }
   }
 
-  function beginRename(doc:DocumentSummary){
+  function beginRename(doc:DocumentSummary,sidebar=false){
+    setSidebarRename(sidebar)
     setDraft(doc.title)
     setRenaming(doc.id)
     setMessage('')
@@ -163,9 +167,9 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     setRenaming(undefined)
     setSelected(undefined)
   }
-  function controls(doc: DocumentSummary) {
+  function controls(doc: DocumentSummary,sidebar=false) {
     if (doc.role !== 'owner') return null
-    if (renaming === doc.id) return <form className="rename" onSubmit={event => {
+    if (renaming === doc.id && sidebar===sidebarRename) return <form className="rename" onSubmit={event => {
       event.preventDefault()
       void save('PATCH', doc.id)
     }}>
@@ -176,12 +180,20 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       <button type="button" aria-label="Cancel" title="Cancel (Escape)" className="quiet" disabled={saving}
         onClick={() => {setRenaming(undefined);setMessage('')}}>×</button>
     </form>
-    return <div className="actions">
-      <button className="quiet" disabled={saving || !!renaming} onClick={()=>beginRename(doc)}>Rename</button>
-      <button className="danger" disabled={saving || !!renaming} onClick={() => {
-        if (window.confirm('Permanently delete “' + doc.title + '” for everyone? This cannot be undone.'))
-          void save('DELETE', doc.id)
-      }}>Delete</button>
+    return <div className="document-actions">
+      <button disabled={saving || !!renaming} onClick={()=>beginRename(doc,sidebar)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m14.5 5.5 4 4M4 16l12.6-12.6a2.83 2.83 0 0 1 4 4L8 20l-5 1zM13 21h8"/>
+        </svg>
+        Rename
+      </button>
+      <hr/>
+      <button className="delete-action" disabled={saving || !!renaming} onClick={()=>setDeleting(doc.id)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h18M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/>
+        </svg>
+        Delete
+      </button>
     </div>
   }
 
@@ -196,7 +208,12 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     if(rows)setPage(previous=>Math.min(previous,pages))
     if(!selected && renaming && !visible.some(doc=>doc.id===renaming))setRenaming(undefined)
   },[rows,pages,selected,renaming,activePage,filter])
+  const target=rows?.find(doc=>doc.id===deleting && doc.role==='owner')
   const feedback = <>
+    {target && <ConfirmModal heading="Delete document?" action="Delete document" danger
+      close={()=>setDeleting(undefined)} confirm={()=>{setDeleting(undefined);void save('DELETE',target.id)}}>
+      This permanently deletes <strong>“{target.title}”</strong> for everyone. This cannot be undone.
+    </ConfirmModal>}
     {localDrafts.map(d=><details key={d.key}><summary>Local recovery draft</summary><textarea aria-label="Recovered text" readOnly value={d.text}/></details>)}
     {message && <p role="alert">{message}</p>}
     {failed && <p role="alert">{rows ? 'Couldn’t refresh. This list may be outdated.' : 'Couldn’t load your documents.'}</p>}
@@ -210,8 +227,8 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
             <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>
           </svg>
         </button>
-        {current.role!=='owner' ? <strong>{current.title}</strong> : renaming===current.id ? controls(current) : <>
-          <button className="rename-title" title="Rename document" disabled={saving} onClick={()=>beginRename(current)}>{current.title}</button>
+        {current.role!=='owner' ? <strong>{current.title}</strong> : renaming===current.id && !sidebarRename ? controls(current) : <>
+          <button className="rename-title" title="Rename document" disabled={saving || !!renaming} onClick={()=>beginRename(current)}>{current.title}</button>
           <Popup label="Document actions" icon="⋯">{controls(current)}</Popup>
         </>}
       </>}
@@ -220,8 +237,13 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
           onClick={home}>Documents</button>
         <button className="create-document" disabled={saving || busy || !!renaming} onClick={()=>save('POST')}>+ New document</button>
         <div className="sidebar-documents">
-          {rows?.map(doc=><button key={doc.id} title={doc.title} aria-current={doc.id===current.id?'page':undefined}
-            disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>)}
+          {rows?.map(doc=><div key={doc.id} className="sidebar-row">
+            {sidebarRename && renaming===doc.id ? controls(doc,true) : <>
+              <button className="sidebar-title" title={doc.title} aria-current={doc.id===current.id?'page':undefined}
+                disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>
+              {doc.role==='owner' && <Popup label={'Actions for '+doc.title} icon="⋯">{controls(doc,true)}</Popup>}
+            </>}
+          </div>)}
         </div>
       </>}
       feedback={<>

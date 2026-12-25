@@ -6,7 +6,7 @@ import { acknowledge, isolate, readReplica, record } from './offline'
 import {offlineMarks} from './offlineMarks'
 import { Participants,type Participant } from './Participants'
 import { Sharing } from './Sharing'
-import { History } from './History'
+import { useVersionHistory } from './History'
 import { commentWidget,showComposer } from './commentWidget'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
@@ -101,10 +101,15 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   const [showExample,setShowExample]=useState(false)
   const [canUndo,setCanUndo]=useState(false)
   const [canRedo,setCanRedo]=useState(false)
-  function toggle(next:Panel){setPanel(old=>old===next?undefined:next)}
+  const [hint,setHint]=useState<{left:number,top:number,passage:Selection}>()
+  function toggle(next:Panel){
+    setHint(undefined)
+    setSelectedPassage(null)
+    setPanel(old=>old===next?undefined:next)
+  }
   useEffect(()=>{
     const tick=setInterval(()=>setNow(Date.now()),5000)
-    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setPanel(undefined);setShowExample(false)}}
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setHint(undefined);setSelectedPassage(null);setPanel(undefined);setShowExample(false)}}
     window.addEventListener('keydown',escape)
     return ()=>{clearInterval(tick);window.removeEventListener('keydown',escape)}
   },[])
@@ -154,13 +159,29 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       }) : [],
       keymap.of(write ? yUndoManagerKeymap : [])
     ]
-    // Opening the sidebar rewraps the paragraph. Wait until the drag ends.
+    // Delay the floating button until the user finishes dragging.
     let dragging=false
     let selectionPending=false
+    let frame=0
     function publishSelection(){
-      const selection=actions.current?.selection() ?? null
-      setSelectedPassage(selection)
-      if(selection && roleName!=='viewer')setPanel('comments')
+      cancelAnimationFrame(frame)
+      setHint(undefined)
+      setSelectedPassage(null)
+      frame=requestAnimationFrame(()=>{
+        if(!roleName || roleName==='viewer')return
+        const passage=actions.current?.selection()
+        if(!passage)return
+        const cursor=view.coordsAtPos(view.state.selection.main.head)
+        const page=host.current?.closest('.writing-page')?.getBoundingClientRect()
+        if(!cursor || !page || cursor.bottom<page.top || cursor.top>page.bottom)return
+        const left=Math.max(page.left+4,Math.min(cursor.left+6,page.right-44))
+        const top=cursor.top-page.top>=46 ? cursor.top-44 : Math.min(cursor.bottom+5,page.bottom-42)
+        setHint({left,top,passage})
+      })
+    }
+    function hideHint(){
+      cancelAnimationFrame(frame)
+      setHint(undefined)
     }
     function endDrag(){
       dragging=false
@@ -172,6 +193,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       EditorView.contentAttributes.of({'aria-label':'Document content',tabindex:'0'}),
       EditorView.domEventObservers({mousedown:event=>{if(event.button===0)dragging=true}}),
       EditorView.updateListener.of(update=>{
+        if(update.docChanged)hideHint()
         if(update.docChanged && update.transactions.some(tr=>tr.isUserEvent('input')||tr.isUserEvent('delete')))setSelectedPassage(null)
         if(!composer.contains(document.activeElement) && update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select'))){
           if(dragging)selectionPending=true
@@ -179,6 +201,8 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         }
       })
     ]})
+    window.addEventListener('scroll',hideHint,true)
+    window.addEventListener('resize',hideHint)
     window.addEventListener('mouseup',endDrag)
     window.addEventListener('blur',endDrag)
     // Yjs positions the name at the caret, even at the end of a line.
@@ -238,7 +262,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       writable = value==='owner' || value==='editor'
       setRole(value)
       if(writable)setRejected(false)
-      if(!value || value==='viewer')setSelectedPassage(null)
+      if(!value || value==='viewer'){hideHint();setSelectedPassage(null)}
       view.dispatch({effects:permission.reconfigure(permissions(writable))})
     }
     function restart(next:string|null){
@@ -362,6 +386,9 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     function offline(){if(ws && ws.readyState!==WebSocket.CLOSED)ws.close()}
     window.addEventListener('offline',offline)
     return ()=>{ window.removeEventListener('offline',offline); stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);if(ws){ws.onmessage=null;ws.close()}
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll',hideHint,true)
+      window.removeEventListener('resize',hideHint)
       window.removeEventListener('mouseup',endDrag)
       window.removeEventListener('blur',endDrag)
       cursorChanges.disconnect();resize.disconnect()
@@ -371,13 +398,19 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   useEffect(()=>{
     actions.current?.compose(composing || null,composer)
     if(!composing)return
-    const frame=requestAnimationFrame(()=>composer.scrollIntoView({block:'nearest'}))
+    const frame=requestAnimationFrame(()=>{
+      composer.scrollIntoView({block:'nearest'})
+      composer.querySelector('textarea')?.focus({preventScroll:true})
+    })
     return ()=>cancelAnimationFrame(frame)
   },[composer,composing,replica])
   const editable=role==='editor'||role==='owner'
+  const history=useVersionHistory({id,role,open:panel==='history' && !!role,revision:historyRevision,
+    saved:status==='Saved',close:()=>setPanel(undefined)})
+  const reviewing=!!history.preview || history.loading
   function download(){
     if(!actions.current)return
-    const url=URL.createObjectURL(new Blob([actions.current.text()],{type:'text/markdown;charset=utf-8'}))
+    const url=URL.createObjectURL(new Blob([history.preview?.text ?? actions.current.text()],{type:'text/markdown;charset=utf-8'}))
     const link=document.createElement('a')
     link.href=url
     link.download=markdownFilename(title)
@@ -388,10 +421,11 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     <div className="editing-bar">
       <button className="drawer-toggle" aria-label="Show documents" aria-expanded={panel==='documents'} onClick={()=>toggle('documents')}>☰</button>
       <div className="editing-title" title={title}>{titleControl}</div>
+      {history.restore}
       <Participants people={people}/>
       <SaveBadge pending={pendingCount} role={role} status={status} editable={editable}/>
       <div className="editing-tools">
-        {editable && <>
+        {editable && !reviewing && <>
           <button aria-label="Undo" title="Undo (Ctrl or Cmd + Z)" aria-keyshortcuts="Control+Z Meta+Z" aria-description="Undo your last edit (Ctrl or Cmd + Z)"
             disabled={!canUndo} onMouseEnter={()=>setShowExample(true)} onMouseLeave={()=>setShowExample(false)}
             onFocus={e=>setShowExample(e.currentTarget.matches(':focus-visible'))} onBlur={()=>setShowExample(false)}
@@ -400,7 +434,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
             disabled={!canRedo} onClick={()=>actions.current?.redo()}><UndoIcon/></button>
         </>}
         <button aria-expanded={panel==='comments'} onClick={()=>toggle('comments')}>Comments {count}</button>
-        <button aria-label="Export Markdown" title="Download current text as Markdown" disabled={!role} onClick={download}>Export</button>
+        <button aria-label="Export Markdown" title="Download current text as Markdown" disabled={!role || history.loading} onClick={download}>Export</button>
         <button aria-label="Version history" aria-expanded={panel==='history'} onClick={()=>toggle('history')}>History</button>
         {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
       </div>
@@ -409,12 +443,30 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       <div className="offline-banner" role="status">You are offline. Keep editing. Changes sync when you reconnect.</div>}
     {role==='viewer' && <div className="viewer-banner">You have view access. Ask the owner for edit or comment access.</div>}
     <div className="room-body">
-      <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={()=>setPanel(undefined)}>{sidebar}</nav>
-      <div className="writing-page">
+      <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={event=>{
+        if((event.target as Element).closest('.sidebar-title, .create-document, .all-documents'))setPanel(undefined)
+      }}>{sidebar}</nav>
+      {reviewing && <div className="writing-page version-page" key={history.preview?.id}>
+        <div role="status" className="preview-status">{history.loading?'Loading preview…':'Previewing v'+history.number+' · read-only'}</div>
+        <h1>{title}</h1>
+        {history.preview && <pre>{history.preview.text}</pre>}
+      </div>}
+      <div className="writing-page" hidden={reviewing}>
         {feedback}
         {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
         <h1>{title}</h1>
         <div className="editor" ref={host}/>
+        {hint && role && role!=='viewer' && <button className="add-comment" aria-label="Add comment" title="Add comment"
+          style={{left:hint.left,top:hint.top}} onMouseDown={event=>event.preventDefault()}
+          onClick={()=>{
+            setSelectedPassage(hint.passage)
+            setHint(undefined)
+            setPanel('comments')
+          }}>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z M8 10.5h8M12 6.5v8"/>
+          </svg>
+        </button>}
         {rejected && <div className="edit-rejected" role="alert">403 · Edit rejected by the server</div>}
         {editable && canUndo && showExample && <UndoExample/>}
       </div>
@@ -422,8 +474,8 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         <button className="quiet close-panel" aria-label="Close panel" onClick={()=>setPanel(undefined)}>×</button>
         <Discussions composer={composer} id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
       </aside>}
+      {history.sidebar}
     </div>
-    {role && panel==='history' && <History id={id} title={title} role={role} revision={historyRevision} saved={status==='Saved'} close={()=>setPanel(undefined)}/>}
     {role==='owner' && <Sharing id={id} title={title} open={panel==='share'} close={()=>setPanel(undefined)}/>}
     <footer>
       {editable && status==='Offline' ? <div className="sync-stages" aria-label="Sync stages">

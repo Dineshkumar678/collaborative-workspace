@@ -22,7 +22,15 @@ export function sharing(db: Pool, accounts: Accounts, changed: (user: string, do
     next()
   })
   router.get('/documents/:id/links', async (req,res) => {
-    const {rows} = await db.query('SELECT id, role, created_at FROM share_links WHERE document_id=$1 ORDER BY created_at,id',[req.params.id])
+    const {rows} = await db.query(`
+      SELECT l.id, l.role, l.created_at,
+        COALESCE(array_agg(u.display_name ORDER BY lower(u.display_name))
+          FILTER (WHERE u.id IS NOT NULL), '{}') AS members
+      FROM share_links l
+      LEFT JOIN document_access a ON a.link_id=l.id
+      LEFT JOIN users u ON u.id=a.user_id
+      WHERE l.document_id=$1
+      GROUP BY l.id ORDER BY l.created_at,l.id`,[req.params.id])
     res.json(rows)
   })
   router.post('/documents/:id/links', async (req,res) => {

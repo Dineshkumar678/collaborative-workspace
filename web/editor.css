@@ -11,10 +11,6 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
 .editing-title .popup-trigger { background:none; color:inherit; padding:0; font:inherit; letter-spacing:inherit; text-align:left }
 .editing-title .popup-trigger:hover { color:#315ad5 }
 .editing-title .document-popup { font-size:16px; letter-spacing:0 }
-.editing-title .actions { display:grid; gap:0 }
-.editing-title .actions button { background:white; color:#1c2332; text-align:left; border:0; border-radius:0 }
-.editing-title .actions .danger { color:#be1c35 }
-.editing-title .actions button:hover { background:#eef2ff }
 .editing-bar .participants { margin:0; gap:0; max-width:min(24vw,280px); max-height:72px; overflow-y:auto }
 .editing-bar .avatar { width:34px; height:34px; border:2px solid white; font-size:14px; margin-right:-5px }
 .editing-bar .participants li:last-child .avatar { margin-right:0 }
@@ -148,3 +144,12 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
 
 .editing-tools .share-action[aria-expanded=true] { color:white; background:#315ad5 }
 .sharing:focus-visible,.versions:focus-visible { outline:none }
+
+.sidebar-row { display:flex; align-items:center; border-radius:8px }
+.sidebar-row:has([aria-current]) { background:#e6ecfc }
+.sidebar-row .sidebar-title { flex:1; min-width:0 }
+.workspace .sidebar-row .popup-trigger { flex:none; width:36px; height:38px; padding:0; font-size:21px; text-align:center; color:#455572 }
+.sidebar-row .popup-trigger:is(:hover,:focus-visible) { background:#dce6ff; color:#2856d6 }
+.workspace .sidebar-row .rename { flex-wrap:nowrap }
+.workspace .sidebar-row .rename button { width:28px; text-align:center }
+.workspace .sidebar-row .rename button:first-of-type { background:#315ad5; color:white }

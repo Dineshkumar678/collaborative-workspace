@@ -51,10 +51,23 @@ export function Invitation({token,active,busy,canOpen,signIn,joined,children}:In
   </>
 }
 
-interface Link {id:string,role:string,created_at:string}
+interface Link {id:string,role:string,created_at:string,members:string[]}
+const colors=['#3159df','#ba3462','#177854','#8845af','#ae5914','#007988']
+
+function LinkMembers({names,avatars}:{names:string[],avatars:Map<string,string>}) {
+  return <div className="link-members">
+    <div>{names.length ? names.length+(names.length===1?' person joined':' people joined') : 'No one has joined yet'}</div>
+    {names.length>0 && <ul>{names.map(name=><li key={name}>
+      <span className="avatar" aria-hidden="true" style={{backgroundColor:avatars.get(name)}}>{Array.from(name)[0].toUpperCase()}</span>
+      <span>{name}</span>
+    </li>)}</ul>}
+  </div>
+}
+
 const roles={viewer:'View',commenter:'Comment',editor:'Edit'}
 interface ShareProps {id:string,title:string,open:boolean,close:()=>void}
 export function Sharing({id,title,open,close}:ShareProps) {
+  const [revision,setRevision]=useState(0)
   const [links,setLinks]=useState<Link[]>([])
   const [role,setRole]=useState('viewer')
   const [issued,setIssued]=useState<{id:string,role:string,url:string}>()
@@ -72,9 +85,13 @@ export function Sharing({id,title,open,close}:ShareProps) {
       setIssued(previous=>rows.some(link=>link.id===previous?.id)?previous:undefined)
     }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setBusy(false)})
     return ()=>{live=false}
-  },[open,path])
+  },[open,path,revision])
   if(!open)return null
   const current=issued?.role===role ? issued : undefined
+  const avatars=new Map<string,string>()
+  for(const link of links)for(const name of link.members){
+    if(!avatars.has(name))avatars.set(name,colors[avatars.size%colors.length])
+  }
   const others=links.filter(link=>link.id!==current?.id)
   async function change(linkId?:string){
     setBusy(true);setError('');setCopied(false)
@@ -86,7 +103,8 @@ export function Sharing({id,title,open,close}:ShareProps) {
       }else{
         const link=await request(path,'POST',{role})
         setIssued({id:link.id,role,url:location.origin+'/#/join/'+link.token})
-        setLinks(rows=>[...rows,{id:link.id,role,created_at:new Date().toISOString()}])
+        setLinks(rows=>[...rows,{id:link.id,role,created_at:new Date().toISOString(),members:[]}])
+        setRevision(value=>value+1)
       }
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
@@ -107,16 +125,20 @@ export function Sharing({id,title,open,close}:ShareProps) {
       <input aria-label="New sharing link" readOnly value={current.url} onFocus={e=>e.target.select()}/>
       <button onClick={()=>copy(current.url)}>{copied?'Copied':'Copy'}</button>
     </div> : <button className="issue-link" disabled={busy} onClick={()=>change()}>Create link</button>}
-    <p>Revoking removes access for everyone who joined with this link.</p>
+    <p>Revoking a link removes only the access granted by that link.</p>
+    {current && <LinkMembers names={links.find(link=>link.id===current.id)?.members ?? []} avatars={avatars}/>}
     {current && <div className="link-actions">
       <button disabled={busy} className="quiet" onClick={()=>change()}>New link</button>
       <button disabled={busy} className="revoke" onClick={()=>change(current.id)}>Revoke link</button>
     </div>}
     {others.length>0 && <div className="other-links">
-      <b>Other active links</b>
+      <b>{current ? 'Other active links' : 'Active links'}</b>
       {others.map(link=><div key={link.id}>
-        <span>{link.role} · {new Date(link.created_at).toLocaleString()}</span>
-        <button className="revoke" disabled={busy} onClick={()=>change(link.id)}>Revoke link</button>
+        <div className="link-heading">
+          <div><strong>{link.role}</strong><time dateTime={link.created_at}>{new Date(link.created_at).toLocaleString()}</time></div>
+          <button className="revoke" disabled={busy} onClick={()=>change(link.id)}>Revoke link</button>
+        </div>
+        <LinkMembers names={link.members} avatars={avatars}/>
       </div>)}
     </div>}
     {error && <p role="alert">{error}</p>}

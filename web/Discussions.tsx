@@ -3,6 +3,8 @@ import {createPortal} from 'react-dom'
 import {request} from './Sharing'
 import './comments.css'
 
+const postedAt=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'})
+
 export interface Selection {start:string,end:string,quote:string}
 interface Thread extends Selection {id:string,resolved:boolean,mine:boolean,messages:{id:string,body:string,author:string,at:string}[]}
 interface Props {
@@ -53,23 +55,26 @@ export function Discussions({composer,onCount,id,role,revision,selection,dismiss
         <form onSubmit={e=>{e.preventDefault();void submit(path,{...selection,body},cancelComment)}}>
           <label>Add a comment{message(body,setBody,'Write a comment…')}</label>
           <button disabled={busy||!body.trim()}>Comment</button>
-          {body && <button type="button" className="text-action" onClick={cancelComment}>Cancel</button>}
+          <button type="button" className="text-action" onClick={cancelComment}>Cancel</button>
         </form>
       </div>,composer)}
     {error && <p role="alert">{error}</p>}
-    {!threads.length && <p>{write?'Select text to start a discussion.':'No comments yet.'}</p>}
+    {!threads.length && <p>{write?'Select text and choose the comment icon to start a discussion.':'No comments yet.'}</p>}
     {threads.map(t=>{
       const orphan=!locate(t)
-      return <article className="thread" key={t.id} data-orphan={orphan}>
+      return <article className="thread" key={t.id} data-orphan={orphan} data-resolved={t.resolved}>
         {t.messages.map((m,index)=><div className="thread-message" key={m.id}>
-          <div className="thread-meta"><span title={new Date(m.at).toLocaleString()}>{m.author}</span>
+          <div className="thread-meta"><span>{m.author}</span>
             {index===0 && <> · {orphan ? <strong>Orphaned</strong> :
               <button className="quote" aria-label="Show passage" title={t.quote} onClick={()=>{dismiss();locate(t,true)}}>on “{t.quote}”</button>}</>}
           </div>
+          <time dateTime={m.at} title={new Date(m.at).toLocaleString()}>{postedAt.format(new Date(m.at))}</time>
           <p>{m.body}</p>
         </div>)}
         {orphan && <div className="original">Original text: “<span>{t.quote}</span>” (deleted)</div>}
-        {t.resolved ? <strong className="resolved">Resolved</strong> : write && <>
+        {t.resolved ? <button disabled className="resolved">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="m2 8 4 4 8-8"/></svg>
+          Resolved</button> : write && <>
           {replyTo===t.id ? <form onSubmit={e=>{e.preventDefault();void submit(path+'/'+t.id+'/replies',{body:reply},cancelReply)}}>
             {message(reply,setReply,'Write a reply…')}
             <button disabled={busy||!reply.trim()}>Post reply</button>

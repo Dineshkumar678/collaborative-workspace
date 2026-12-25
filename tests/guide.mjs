@@ -89,11 +89,13 @@ try{
   await expect(owner.locator('footer')).toContainText(guestName)
   await editor.press('Home')
   await editor.press('Shift+ArrowRight')
+  await expect(guest.getByLabel('Discussion message')).toHaveCount(0)
+  await guest.getByRole('button',{name:'Add comment'}).click()
   await expect(guest.getByLabel('Discussion message')).toBeVisible()
-  await guest.getByLabel('Discussion message').fill('Selection opened the discussion')
+  await guest.getByLabel('Discussion message').fill('Comment icon opened the discussion')
   await guest.getByRole('button',{name:'Comment',exact:true}).click()
   await owner.getByRole('button',{name:/Comments/}).click()
-  await expect(owner.getByText('Selection opened the discussion')).toBeVisible()
+  await expect(owner.getByText('Comment icon opened the discussion')).toBeVisible()
 
   await observe(owner,'leave',guestName)
   const back=guest.getByRole('button',{name:'All documents'})
@@ -130,12 +132,15 @@ try{
     await reader.locator('.cm-line').first().dblclick({position:{x:6,y:7}})
     if(role==='commenter'){
       const composer=reader.getByLabel('Discussion message')
+      await expect(composer).toHaveCount(0)
+      await reader.getByRole('button',{name:'Add comment'}).click()
       await expect(composer).toBeVisible()
       await composer.fill('Mouse selected passage')
       await reader.getByRole('button',{name:'Comment',exact:true}).click()
       await expect(owner.getByText('Mouse selected passage')).toBeVisible()
     }else{
       await expect(reader.getByLabel('Discussion message')).toHaveCount(0)
+      await expect(reader.getByRole('button',{name:'Add comment'})).toHaveCount(0)
     }
     await reader.close()
   }

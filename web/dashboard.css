@@ -37,11 +37,11 @@ main .workspace:has(.library) {
   position:fixed; inset:auto; margin:0; width:min(192px,calc(100vw - 16px)); max-height:calc(100dvh - 16px);
   border-radius:10px; border:1px solid #d7deea; box-shadow:0 8px 24px #1b284625; padding:0; color:#1c2332;
 }
-.document-popup .actions { display:block }
+
 .document-popup strong { display:block; padding:12px 15px; overflow-wrap:anywhere }
-.library .document-popup button { width:100%; display:block; background:white; padding:12px 15px; color:inherit; border:0; border-radius:0; text-align:left; font-weight:400 }
-.library .document-popup button.danger { color:#c21b32 }
-.library .document-popup button:hover { background:#f3f6fc }
+.library .document-popup > button { width:100%; display:block; background:white; padding:12px 15px; color:inherit; border:0; border-radius:0; text-align:left; font-weight:400 }
+
+.library .document-popup > button:hover { background:#f3f6fc }
 .library .rename { padding:0 10px 16px }
 .mobile-label { display:none }
 @media(max-width:760px) {
@@ -74,4 +74,22 @@ main .workspace:has(.library) {
 @media(max-width:760px){
   .document-row .rename { grid-area:1 / 1 / 2 / -1 }
   .document-row:has(.rename) .row-menu { display:none }
+}
+
+.document-popup:has(.document-actions) {
+  width:min(176px,calc(100vw - 16px)); padding:5px; border-radius:14px;
+  background:white; border-color:#dfe5ef; box-shadow:0 10px 28px #172b521a,0 2px 6px #172b520d;
+}
+.document-popup .document-actions button {
+  display:flex; align-items:center; gap:11px; width:100%; min-height:42px; padding:9px 12px;
+  font:500 14px/1.4 system-ui,sans-serif; letter-spacing:normal; color:#243450;
+  background:transparent; border:0; border-radius:9px; outline-offset:-2px;
+}
+.document-actions svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.document-actions hr { margin:4px 10px; border:0; border-top:1px solid #e8edf4 }
+.document-actions button:enabled:is(:hover,:focus-visible) { background:#edf3ff; color:#244ec2 }
+.document-actions button.delete-action { color:#be2941 }
+.document-actions button.delete-action:enabled:is(:hover,:focus-visible) { background:#fff0f2; color:#aa1831 }
+@media (pointer:coarse) {
+  .document-popup .document-actions button { min-height:46px; font-size:15px }
 }
