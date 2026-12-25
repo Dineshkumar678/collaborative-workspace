@@ -16,10 +16,22 @@ interface Peer {
   color: string
   client: number
   cursor: unknown
-  alive: boolean
+  lastPong: number
 }
 interface Room { doc: Y.Doc, peers: Set<Peer> }
 const palette = ['#3159df','#ba3462','#177854','#8845af','#ae5914','#007988']
+function participantColor(active:Peer[],userId:string) {
+  const existing=active.find(peer=>peer.user===userId)
+  if(existing)return existing.color
+  const used=new Set(active.map(peer=>peer.color))
+  for(const color of palette)if(!used.has(color))return color
+  // Use six-digit RGB so the cursor renderer can append its alpha channel.
+  for(let i=1;;i++){
+    const rgb=(Math.imul(i,0x9e3779)>>>0)&0xffffff
+    const color='#'+rgb.toString(16).padStart(6,'0')
+    if(!used.has(color) && Math.max(rgb>>16,(rgb>>8)&255,rgb&255)<180)return color
+  }
+}
 const encode = (data: Uint8Array) => Buffer.from(data).toString('base64')
 const send = (ws: WebSocket, value: object) => {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value))
@@ -81,7 +93,7 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
           clearTimeout(expiry)
           if (peer) void ordered(id,async () => detach(id,peer!))
         })
-        ws.on('pong',() => { if (peer) peer.alive = true })
+        ws.on('pong',() => { if (peer) peer.lastPong = Date.now() })
         ws.on('message',raw => {
           void ordered(id,async () => {
             if (ws.readyState !== WebSocket.OPEN) return
@@ -106,8 +118,8 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
               rooms.set(id,room)
               const active = [...room.peers]
               if (active.some(p => p.client === m.client)) return ws.close(1008)
-              const color = active.find(p => p.user === user.id)?.color ?? palette.find(c => !active.some(p => p.color === c)) ?? palette[active.length % palette.length]
-              peer = {socket:ws,user:user.id,name:user.displayName,color,client:m.client,cursor:null,alive:true}
+              const color = participantColor(active,user.id)
+              peer = {socket:ws,user:user.id,name:user.displayName,color,client:m.client,cursor:null,lastPong:Date.now()}
               room.peers.add(peer)
               clearTimeout(expiry)
               expiry = setTimeout(() => ws.close(4001),Math.max(0,user.expiresAt-Date.now()))
@@ -142,10 +154,10 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
     })
     const heartbeat = setInterval(() => {
       for (const room of rooms.values()) for (const p of room.peers) {
-        if (!p.alive) p.socket.terminate()
-        else { p.alive = false; p.socket.ping() }
+        if (Date.now()-p.lastPong>=1400) p.socket.terminate()
+        else p.socket.ping()
       }
-    },30000)
+    },500)
     server.once('close',() => clearInterval(heartbeat))
   }
   function disconnect(user: string) {

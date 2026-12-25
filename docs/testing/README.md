@@ -97,3 +97,7 @@ The browser suite checks anchor movement, orphaned quotes, replies, resolution, 
 ## Sprint 7 offline editing
 
 Run node tests/offline.mjs with BASE_URL pointing at the running workspace. It closes and relaunches a persistent Chromium profile offline. A separate browser edits on the server. The checks cover exact merged text, restoration, editor-to-viewer downgrade and complete revocation.
+
+## Screen guide acceptance checks
+
+Run node tests/guide.mjs against the running service. Two independent Chromium sessions on one test machine measure the time from browser input to a remote text update and from editor join or departure to the corresponding avatar update. A peer that stops answering pings exercises silent disconnect detection. The receiver records the first animation frame after the matching DOM change. Each typing sample must complete within 1,000 ms and each presence sample within 2,000 ms. These are observed test conditions.

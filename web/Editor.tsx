@@ -3,6 +3,7 @@ import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
 import { acknowledge, isolate, readReplica, record } from './offline'
+import { Participants,type Participant } from './Participants'
 import { History } from './History'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
@@ -28,9 +29,10 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
   const [historyRevision,refreshHistory]=useState(0)
   const [discussionRevision,refreshDiscussions]=useState(0)
   const [,refreshAnchors]=useState(0)
+  const [selectedPassage,setSelectedPassage]=useState<Selection|null>(null)
   const [storageError,setStorageError]=useState(false)
   const [pendingCount,setPendingCount]=useState(0)
-  const [names,setNames] = useState<string[]>([])
+  const [people,setPeople] = useState<Participant[]>([])
   useEffect(()=>{
     const doc = new Y.Doc()
     const text = doc.getText('body')
@@ -40,7 +42,11 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     const permissions = (write:boolean) => [EditorState.readOnly.of(!write),EditorView.editable.of(write), keymap.of(write ? yUndoManagerKeymap : [])]
     const view = new EditorView({parent:host.current!,extensions:[
       permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
-      EditorView.contentAttributes.of({'aria-label':'Document content'})
+      EditorView.contentAttributes.of({'aria-label':'Document content',tabindex:'0'}),
+      EditorView.updateListener.of(update=>{
+        if(update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select')))
+          setSelectedPassage(actions.current?.selection() ?? null)
+      })
     ]})
     actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString(),
       selection:()=>{
@@ -72,6 +78,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       roleName=value
       writable = value==='owner' || value==='editor'
       setRole(value)
+      if(!value || value==='viewer')setSelectedPassage(null)
       view.dispatch({effects:permission.reconfigure(permissions(writable))})
     }
     function restart(next:string|null){
@@ -147,7 +154,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         else if (m.type==='discussions') refreshDiscussions(v=>v+1)
         else if (m.type==='presence') {
           const peers:Presence[]=m.peers
-          setNames([...new Set(peers.map(p=>p.name))])
+          setPeople([...new Map(peers.map(p=>[p.name,{name:p.name,color:p.color}])).values()])
           const others=peers.filter(p=>p.client!==doc.clientID)
           removeAwarenessStates(awareness,[...awareness.getStates().keys()].filter(k=>k!==doc.clientID && !others.some(p=>p.client===k)),remote)
           const writer=enc.createEncoder()
@@ -162,7 +169,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       }
       ws.onclose=e=>{
         if (stopped) return
-        ready=false;setNames([])
+        ready=false;setPeople([])
         if ([4001,4003,1008].includes(e.code)) {
           access('');setStatus('Access ended')
           if(e.code===4003)void isolate(name,id,marker.current).catch(failed)
@@ -188,9 +195,11 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       view.destroy();manager.destroy();awareness.destroy();doc.destroy() }
   },[id,name,replica])
   return <section><p aria-live="polite">{role} · {status}</p>
+    {status==='Offline' && !storageError && (role==='editor'||role==='owner') &&
+      <p className="offline-banner" role="status">You’re offline. Keep typing. Your changes stay on this device and sync when you reconnect with editing access.</p>}
     {pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
     {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
-    {names.length>0 && <p>Online: {names.join(', ')}</p>}
+    <Participants people={people}/>
     <div className="editor" ref={host}/>
     <div className="actions">{['owner','editor'].includes(role) && <>
       <button className="quiet" onClick={()=>actions.current?.undo()}>Undo</button>
@@ -200,6 +209,6 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         const a=document.createElement('a');a.href=url;a.download=title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
       }}>Export Markdown</button></div>
     {role && <History id={id} role={role} revision={historyRevision} saved={status==='Saved'}/>}
-    {role && <Discussions id={id} role={role} revision={discussionRevision} selection={()=>actions.current?.selection() ?? null} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>}
+    {role && <Discussions id={id} role={role} revision={discussionRevision} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>}
   </section>
 }

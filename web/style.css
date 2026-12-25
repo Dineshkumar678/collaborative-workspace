@@ -20,7 +20,7 @@ small { display: block; margin-top: 28px; border-top: 1px solid #e8ebf2; padding
 .workspace .brand { margin: 0 }
 .workspace button { width: auto }
 .documents { list-style: none; padding: 0; margin: 0 0 22px }
-.documents li { padding: 16px 0; border-top: 1px solid #dde3f0 }
+.documents > li { padding: 16px 0; border-top: 1px solid #dde3f0 }
 .meta { color: #536380; font-size: 13px; display: flex; flex-wrap: wrap; gap: 3px 0; margin-top: 5px }
 .meta > * + *::before { content: '·'; margin: 0 8px; color: #647291 }
 .details { position: relative; padding-left: 46px }
@@ -33,8 +33,8 @@ small { display: block; margin-top: 28px; border-top: 1px solid #e8ebf2; padding
 
 main:has(.workspace) { align-items: start; padding-top: clamp(16px, 6vh, 70px) }
 main { grid-template-columns: minmax(0, 1fr) }
-.workspace header, .toolbar, .documents li, .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-.workspace header, .toolbar, .documents li { justify-content: space-between }
+.workspace header, .toolbar, .documents > li, .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.workspace header, .toolbar, .documents > li { justify-content: space-between }
 .workspace header { margin-bottom: 32px }
 .toolbar { margin-bottom: 24px }
 .quiet { background: #eef2ff; color: #2346ac }
@@ -63,3 +63,9 @@ main { grid-template-columns: minmax(0, 1fr) }
 .editor { border: 1px solid #9aa6b8; border-radius: .4rem; margin: .75rem 0; }
 .editor .cm-content { min-height: 12rem; padding: 1rem; }
 .editor .cm-editor { font-size: 1rem; }
+
+.participants { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; padding:0; list-style:none; }
+.participants li { display:inline-flex; align-items:center; gap:.35rem; }
+.avatar { display:inline-grid; place-items:center; min-width:1.8rem; height:1.8rem; border-radius:50%; color:white; font-weight:700; font-size:.8rem; }
+
+.offline-banner { padding:.75rem 1rem; background:#fff4d8; color:#59420d; border-left:3px solid #be8319; border-radius:.25rem; }

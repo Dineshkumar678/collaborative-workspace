@@ -35,3 +35,7 @@ Owner-only rename, no recycle bin, plain Markdown, a session-only undo stack, in
 The history illustration shows version numbers and a named automatic save. Our plan uses timestamps and labels, with no author on automatic saves. The guide calls for automatic snapshots and a way to restore. If strict visual parity becomes important, revisit the presentation separately.
 
 The guide covers a connection dropping during an edit. Sprint 7 also covers reopening previously visited documents without connectivity in the same browser profile. Comment creation and resolution require connectivity.
+
+## Screen guide acceptance checks
+
+Screens 3, 4 and 9 now include participant avatars, automatic comment composition on selection and the offline writing banner. The browser timing check covers the one-second typing and two-second presence targets.

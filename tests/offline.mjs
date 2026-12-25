@@ -30,6 +30,7 @@ async function disconnect(page){
   await page.evaluate(async()=>{await navigator.serviceWorker.ready})
   await writer.setOffline(true)
   await expect(page.getByText(/editor · Offline/)).toBeVisible()
+  await expect(page.getByText(/You’re offline. Keep typing/)).toBeVisible()
 }
 async function append(page,value){
   await content(page).click()
@@ -83,6 +84,7 @@ try {
     await writer.setOffline(false)
     if(scenario==='merge'){
       await saved(page)
+      await expect(page.getByText(/You’re offline. Keep typing/)).toHaveCount(0)
       for(const client of [page,owner]){
         await expect(content(client)).toContainText('Offline merge.')
         await expect(content(client)).toContainText('Online update.')

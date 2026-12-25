@@ -99,3 +99,7 @@ Distinguish local persistence failures from ordinary offline editing. Do not rea
 ## Sprint 7 offline editing
 
 The service worker caches the release shell and its JavaScript and CSS. REST and WebSocket traffic goes to the server. After an offline restart the dashboard uses the last list for the unexpired cached account. The editor loads its IndexedDB replica before opening a socket.
+
+## Screen guide acceptance checks
+
+The editor and dashboard show participant initials with names in the same color as each person’s cursor. Multiple tabs for an account share its color. Selecting text by mouse or keyboard opens the discussion composer for commenters, editors and owners. The offline banner reassures writers when local recovery storage is available.

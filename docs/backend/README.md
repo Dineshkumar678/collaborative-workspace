@@ -130,7 +130,7 @@ Failed socket attempts do not trigger list requests. The first connection on pag
 
 [The server](../../server/dashboardEvents.ts) tracks authenticated tabs and their accessible document IDs. Once a write commits, affected tabs receive a small `documents_changed` message. Each tab reads the latest authorized list through REST. An owner check in the SQL WHERE clause protects updates and deletes even when a browser submits another user’s ID. A failed ownership check returns 403. PostgreSQL cascades deletion to links and memberships.
 
-[The browser](../../web/useDashboardEvents.ts) fetches the list on the ready event, with a 1.5 second fallback if opening the socket takes longer. The client reconnects after a dropped socket and reloads the list on readiness. A server heartbeat detects unresponsive tabs. Session expiry closes the connection and returns the tab to sign-in. Editor presence and document-specific notifications remain planned.
+[The browser](../../web/useDashboardEvents.ts) fetches the list on the ready event, with a 1.5 second fallback if opening the socket takes longer. The client reconnects after a dropped socket and reloads the list on readiness. A server heartbeat detects unresponsive tabs. Session expiry closes the connection and returns the tab to sign-in. Editor rooms broadcast cursor, membership and document-specific notifications.
 
 ## Creating a document
 
@@ -200,7 +200,7 @@ Editing the original link would change permissions for the whole group, includin
 2. Join the in-memory room. Track multiple connections per person, assign one colour and announce the first connection. Reconstruct content from durable state. Live memory is disposable.
 3. Check the current database role for writes, including edits from previously authorized sockets. Use the [transaction rules](../sync/README.md#snapshots-and-compaction) and acknowledge only committed updates. Never let an editor change ownership or roles through Yjs.
 4. Forward cursor and presence changes only to authorized participants. Never persist these as content updates. When a tab closes, remove that connection. Announce departure when the user's last connection is gone.
-5. Clean up missed disconnects by heartbeat. We discussed roughly a one-second ping interval and one-second response deadline to target two-second presence changes. Test false departures on slow or backgrounded clients. Browser background timers and default awareness expiry alone may miss the target.
+5. Clean up missed disconnects by heartbeat. The editor server pings connected peers every 500 ms and terminates a peer after 1,400 ms without a pong. A normal socket close updates the room immediately. Test false departures on slow or backgrounded clients. Browser background timers and default awareness expiry alone may miss the target.
 
 ## Failure boundaries to decide
 

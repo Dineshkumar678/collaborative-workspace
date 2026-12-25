@@ -3,6 +3,7 @@ import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
 
 import {cachedList,draftsFor,reconcile} from './offline'
+import { Participants } from './Participants'
 import { Sharing } from './Sharing'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
@@ -194,7 +195,7 @@ export function Dashboard({ name, onExpired, initial }: { initial?:string, name:
         <div className="meta">
           <span>Owned by {doc.owner.displayName}</span>
           <time dateTime={doc.updatedAt} title={new Date(doc.updatedAt).toLocaleString()}>Edited {lastEdit(doc.updatedAt, now).toLocaleLowerCase()}</time>
-          <span>{doc.onlineUsers.length ? doc.onlineUsers.map(user => user.displayName).join(', ') + ' online' : '0 online'}</span>
+          {doc.onlineUsers.length ? <Participants people={doc.onlineUsers.map(u=>({name:u.displayName,color:u.color}))}/> : <span>0 online</span>}
         </div>
       </div>
       {controls(doc)}

@@ -3,8 +3,8 @@ import {request} from './Sharing'
 
 export interface Selection {start:string,end:string,quote:string}
 interface Thread extends Selection {id:string,resolved:boolean,mine:boolean,messages:{id:string,body:string,author:string,at:string}[]}
-interface Props {id:string,role:string,revision:number,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean}
-export function Discussions({id,role,revision,selection,locate}:Props) {
+interface Props {id:string,role:string,revision:number,selection:Selection|null,dismiss:()=>void,locate:(t:Selection,jump?:boolean)=>boolean}
+export function Discussions({id,role,revision,selection,dismiss,locate}:Props) {
   const path='documents/'+id+'/threads'
   const [threads,setThreads]=useState<Thread[]>([])
   const [body,setBody]=useState('')
@@ -18,17 +18,19 @@ export function Discussions({id,role,revision,selection,locate}:Props) {
     return ()=>{active=false}
   },[path,revision,refresh])
   const write=role==='commenter'||role==='editor'||role==='owner'
+  const activeTarget=target ?? selection
   async function submit(url:string,data:object) {
     setBusy(true);setError('')
-    try {await request(url,'POST',data);setTarget(null);setBody('');setRefresh(v=>v+1)}
+    try {await request(url,'POST',data);setTarget(null);dismiss();setBody('');setRefresh(v=>v+1)}
     catch(e){setError((e as Error).message)} finally {setBusy(false)}
   }
   return <section><h2>Discussions</h2>
-    {write && <button onClick={()=>{
-      const range=selection()
-      if(range){setTarget(range);setBody('');setError('')}
-      else setError('Select text in the editor first.')
-    }}>Comment on selection</button>}
+    {activeTarget && write && <form onSubmit={e=>{e.preventDefault();void submit(typeof activeTarget==='string'?path+'/'+activeTarget+'/replies':path,typeof activeTarget==='string'?{body}:{...activeTarget,body})}}>
+      {typeof activeTarget!=='string' && <blockquote>{activeTarget.quote}</blockquote>}
+      <label>Discussion message<textarea value={body} onChange={e=>{setTarget(activeTarget);setBody(e.target.value)}}/></label>
+      <button disabled={busy||!body.trim()||[...body.trim()].length>2000}>Post message</button>
+      <button type="button" className="quiet" onClick={()=>{setTarget(null);dismiss();setBody('')}}>Cancel</button>
+    </form>}
     {threads.map(t=><article key={t.id}><blockquote>{t.quote}</blockquote>
       {locate(t) ? <button className="quiet" onClick={()=>locate(t,true)}>Show passage</button> : <span>Orphaned passage</span>}
       {t.resolved && <strong> Resolved</strong>}
@@ -36,12 +38,6 @@ export function Discussions({id,role,revision,selection,locate}:Props) {
       {!t.resolved && write && <button onClick={()=>{setTarget(t.id);setBody('')}}>Reply</button>}
       {!t.resolved && write && (role!=='commenter'||t.mine) && <button disabled={busy} onClick={()=>submit(path+'/'+t.id+'/resolve',{})}>Resolve</button>}
     </article>)}
-    {target && write && <form onSubmit={e=>{e.preventDefault();void submit(typeof target==='string'?path+'/'+target+'/replies':path,typeof target==='string'?{body}:{...target,body})}}>
-      {typeof target!=='string' && <blockquote>{target.quote}</blockquote>}
-      <label>Discussion message<textarea value={body} onChange={e=>setBody(e.target.value)}/></label>
-      <button disabled={busy||!body.trim()||[...body.trim()].length>2000}>Post message</button>
-      <button type="button" className="quiet" onClick={()=>setTarget(null)}>Cancel</button>
-    </form>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

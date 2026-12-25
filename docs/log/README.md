@@ -139,3 +139,7 @@ Sprint 6 adds automatic and named versions, read-only previews, atomic compactio
 ## Sprint 7 offline editing
 
 Implemented offline text editing across browser restarts. Added transactional per-account, per-document replicas, pending counts, a cached shell and persistent recovery drafts. No server database migration is required.
+
+## Screen guide acceptance checks
+
+Added participant avatars, selection-triggered comment composition and the offline banner. Local two-browser checks measured 13–16 ms for typing, 12 ms for joining, 6 ms for normal departure and 1,466 ms after the last pong. The release suite also checks commenter and viewer controls.

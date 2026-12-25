@@ -26,7 +26,7 @@ Before Express listens, [node-pg-migrate](server/migrate.ts) applies pending [us
 
 This release starts with empty UUIDv7 accounts. An existing `workspace_users` table stays untouched. Old cookies lead to sign-in again. After sign-in, the dashboard reads owned and joined documents from PostgreSQL. New accounts start with an empty list. Choose **New document** to create a private document. The details screen shows the owner and title. Rename the document, return to the dashboard and open a second tab to see metadata updates. Only the owner can rename or permanently delete a document. The browser asks for confirmation before deleting it.
 
-Open a document, choose **Share**, select a role and create a link. Open it in a separate browser profile, preview the role, sign in and join. Editors can type together, see named cursors, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
+Open a document, choose **Share**, select a role and create a link. Open it in a separate browser profile, preview the role, sign in and join. Editors can type together, see named cursors and matching colored avatars, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
 
 ## Verify
 
@@ -41,6 +41,7 @@ node tests/collaboration.mjs
 npx playwright install chromium
 npx playwright test tests/browser.spec.ts
 node tests/offline.mjs
+node tests/guide.mjs
 ```
 
 The migration test uses a temporary schema in the local Compose database. It intentionally triggers a SQL failure to check rollback and retry. For another port, set BASE_URL to the full localhost URL for HTTP and browser tests. GitHub Actions repeats these checks with a fresh PostgreSQL database on each push and pull request. Deployment is separate and private. See [architecture and rollout](infra/architecture.md).
@@ -53,7 +54,7 @@ The single Cloud Run instance serializes editor messages and link revocation per
 
 Previously opened documents can be edited offline in the same browser profile. IndexedDB stores each account’s Yjs state, pending update IDs and latest restoration ID. The pending count appears after local storage commits. The server acknowledges a write after committing it to PostgreSQL. Acknowledging one browser tab clears only the updates it sent.
 
-**Try the restart flow.** Open a shared document online in two browser profiles. Disconnect the first profile, type, and wait for a pending-change count. Close that browser. Edit the document from the second profile. Reopen the first profile while still offline and select the previously opened document. Reconnect and wait for **Saved**. Both edits should appear in both editors.
+**Try the restart flow.** Open a shared document online in two browser profiles. Disconnect the first profile, check the offline banner, type, and wait for a pending-change count. Close that browser. Edit the document from the second profile. Reopen the first profile while still offline and select the previously opened document. Reconnect and wait for **Saved**. Both edits should appear in both editors.
 
 Offline restart uses a cached application shell, the last dashboard list and an unexpired local session hint. The server checks the session, account, current role and restoration ID when the editor reconnects. If write access ended or someone restored a version, the pending text becomes a copyable **Local recovery draft**. A signed-out or expired account must sign in online again. Offline support covers document text. Comments, sharing and history operations require connectivity. Clearing site data also clears any pending local edits.
 
@@ -73,7 +74,7 @@ In a second terminal run `BASE_URL=http://localhost:8081 node tests/smoke.mjs`. 
 
 ## Sprint 5 discussions
 
-Select a passage in the editor and choose **Comment on selection**. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. **Show passage** follows the surviving text. If the passage disappears, its original quote and messages remain visible.
+Select a passage with the mouse or keyboard to open its comment box. The editor keeps the selection while you write. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. **Show passage** follows the surviving text. If the passage disappears, its original quote and messages remain visible.
 
 ## Sprint 6 version history
 
