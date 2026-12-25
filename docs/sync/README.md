@@ -43,12 +43,12 @@ Reopen the socket after timeouts, connection loss or instance restarts. The edit
 | Current state | Action |
 | --- | --- |
 | Session expired | Pause sync, preserve pending work and require the correct user to return |
-| Document deleted or access lost | Stop syncing after [close code 4003](../backend/README.md#deletion-in-an-open-editor). Keep pending text in a copyable local draft. An offline browser [rechecks access](../backend/README.md#missed-deletion-event) on reconnect |
-| Now Viewer or Commenter | Preserve the draft. Open a clean read-only text replica if still permitted |
-| Latest restore ID changed | Isolate the stale replica and any unsent draft. Load the restored head. Never automatically replay stale edits |
+| Document deleted or access lost | Stop syncing after [close code 4003](../backend/README.md#deletion-in-an-open-editor). Mark pending changes as blocked and offer copy or download. An offline browser [rechecks access](../backend/README.md#missed-deletion-event) on reconnect |
+| Now Viewer or Commenter | Block pending edits. Open a clean read-only text replica if still permitted |
+| Latest restore ID changed | Block unsent edits from the previous version. Load the restored head. Never automatically replay stale edits |
 | Still allowed, same restore ID | Exchange missing Yjs state both ways, persist and acknowledge. Return to Saved when pending work clears |
 
-With no previous restore, compare against an empty marker. Keep the last known restoration ID with local state across reloads. Isolate drafts before replacing local replicas. An offline user may copy changes back manually after regaining access. Revocation cannot erase information already downloaded.
+With no previous restore, compare against an empty marker. Keep the last known restoration ID with local state across reloads. An IndexedDB transaction saves blocked text and pending IDs before replacing the active replica. The existing drafts store keeps older copies accessible. Blocked changes never enter the automatic sync queue again, even after access returns. Confirming Discard removes only the chosen batch. An offline user may copy changes back manually after regaining access. Revocation cannot erase information already downloaded.
 
 ## Snapshots and compaction
 

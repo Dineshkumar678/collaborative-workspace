@@ -44,7 +44,7 @@ flowchart LR
 2. The editor sends a sequenced update over the WebSocket. For this single-instance deployment, the server orders work for each document and checks the current PostgreSQL role before writing.
 3. The accepted update and document timestamp persist together. The server acknowledges the sender and distributes the change to peers. Remote updates do not enter another writer’s personal undo history.
 4. After a disconnect, the browser reconnects with its session and restore marker. Yjs state vectors describe known client clocks. Missing updates and deletion information let the replicas converge without comparing wall clocks. See [the worked example](docs/sync/README.md).
-5. An expired session requires sign-in. Lost write permission or a changed restore marker isolates pending text as a local recovery draft. A user who lost read access cannot fetch a new copy.
+5. An expired session requires sign-in. Lost write permission or a changed restore marker moves unsynced text and pending IDs into a blocked batch in IndexedDB. The active replica cannot resend that batch. A user who lost read access cannot fetch a new copy.
 
 ## Database
 

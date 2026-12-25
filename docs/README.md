@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Local setup](../SETUP.md) · [Architecture](../ARCHITECTURE.md) · [Testing](../TESTING.md)
 
+[Technical guide (PDF)](Folio-Technical-Guide.pdf) · [Technical guide (Markdown)](Folio-Technical-Guide.md)
+
 Folio supports all five assignment areas. The [architecture overview](../ARCHITECTURE.md#database) maps the eight application tables to the six migrations. Use the topic pages for implementation details. Decisions and sprint notes preserve the history of earlier alternatives.
 
 ## Find one topic at a time

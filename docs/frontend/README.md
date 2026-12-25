@@ -38,7 +38,7 @@ When [another tab renames a document](../backend/README.md#renames-in-other-tabs
 
 [Deleting a document](../backend/README.md#deletion-in-an-open-editor) closes its editor connection with code `4003`. The client stops syncing and isolates pending changes. The dashboard refresh removes the inaccessible document.
 
-If the tab [missed the closure](../backend/README.md#missed-deletion-event), reconnect checks the current grant. Select **View draft** on Your Documents to copy pending text. A temporary network failure and an expired session have separate retry and sign-in paths.
+If the tab [missed the closure](../backend/README.md#missed-deletion-event), reconnect checks the current grant. Use **Copy** or **Download Markdown** under **Sync blocked** on Your Documents. A temporary network failure and an expired session have separate retry and sign-in paths.
 
 ### Relative edit times
 
@@ -62,7 +62,7 @@ Reuse the initial document list request on a [document access change notificatio
 
 - **React** manages the session view, document list, dialogs, role, banners and counts. Preserve editor instances across ordinary UI updates.
 - **CodeMirror 6 and Yjs** manage collaborative text and selection. The binding is `y-codemirror.next`. Avoid two independent copies of editable text competing for authority.
-- **IndexedDB** preserves offline work per account and document. [offline.ts](../../web/offline.ts) uses the browser’s IndexedDB API directly. Keep stale replicas and pending recovery drafts separate when changing accounts or restoring history.
+- **IndexedDB** preserves offline work per account and document. [offline.ts](../../web/offline.ts) uses the browser’s IndexedDB API directly. Keep stale replicas and blocked changes separate when changing accounts or restoring history.
 - **Awareness and the live room** carry current participants and cursor positions. A colour belongs to a person in the current document. It is assigned dynamically and need not persist in users.
 
 See [package.json](../../package.json) for installed dependencies.
@@ -92,13 +92,13 @@ Throttle outgoing cursor changes to about 75 ms, sending the latest position and
 | Offline · N pending | Changes remain on this browser. Keep typing if editing was allowed |
 | Syncing | Local work is awaiting server confirmation or missing updates are being exchanged |
 | Saved | Server acknowledgement covers the pending work |
-| Recovery draft | Access or the underlying version changed. Preserve a separate copy for manual recovery |
+| Sync blocked | Stop retrying rejected changes. Keep the local text until confirmed discard |
 
 Distinguish local persistence failures from ordinary offline editing. Do not reassure the user that a write is safe if browser storage failed. The storage warning recommends exporting Markdown to keep a copy.
 
 ## Sprint 7 offline editing
 
-Screen 9 uses one banner for offline editing and recovery. If unsynced changes cannot merge, **View draft** expands the saved text inside the affected document’s banner. It stays read-only and separate from the shared text. **Hide draft** collapses it without deleting it. When the document disappears from the authorized list, recovery remains available on Your Documents.
+Pending edits sync automatically on a normal reconnect. **Sync blocked** identifies an earlier batch that can no longer merge. The current editor may still save new changes. **Copy** and **Download Markdown** use the complete local document as it was when syncing stopped. Confirm **Discard** to remove only that batch. If the document disappears from the authorized list, the same actions move to Your Documents.
 
 The service worker caches the shell, JavaScript, CSS, fonts and logo. REST and WebSocket traffic goes to the server. After an offline restart the dashboard uses the last list for the unexpired cached account. The editor loads its IndexedDB replica before opening a socket.
 
@@ -160,7 +160,7 @@ Buttons, popovers and panels use short CSS transitions and entrance animations. 
 
 Grid is the default. The layout control beside search switches to List for owner, role and full editing details. The browser remembers this preference. Both views use the same search, pagination, online avatars, document actions and last-edited order.
 
-Cards show a scaled plain-text excerpt of the saved document, with an empty sheet for a blank document. Click the sheet or title to open it. The date is the last edit, since Folio does not track individual open times. Previews are requested only in grid mode for the displayed page. They retry on reconnect and do not include unsynced offline drafts.
+Cards show a scaled plain-text excerpt of the saved document, with an empty sheet for a blank document. Click the sheet or title to open it. The date is the last edit, since Folio does not track individual open times. Previews are requested only in grid mode for the displayed page. They retry on reconnect and do not include unsynced edits.
 
 ### Typography and logo
 

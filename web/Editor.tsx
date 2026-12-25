@@ -1,9 +1,10 @@
+import {downloadMarkdown} from './markdown'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
-import { acknowledge, isolate, readReplica, record } from './offline'
-import {SyncBanner,type RecoveryDraft} from './SyncBanner'
+import { acknowledge, blockPending, type BlockedChanges, readReplica, record } from './offline'
+import {SyncBanner} from './SyncBanner'
 import {offlineMarks} from './offlineMarks'
 import { Participants,type Participant } from './Participants'
 import { Sharing } from './Sharing'
@@ -30,7 +31,7 @@ interface EditorProps {
   updatedAt:string
   titleControl:ReactNode
   sidebar:ReactNode
-  drafts:RecoveryDraft[]
+  blocked:BlockedChanges[]
   feedback:ReactNode
 }
 type Panel='comments'|'history'|'share'|'documents'
@@ -49,20 +50,6 @@ function UndoIcon(){
   return <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v4"/>
   </svg>
-}
-
-function markdownFilename(title:string){
-  const base=title.replace(/[\\/:*?"<>|]/g,'-').replace(/\.md$/i,'').trim() || 'Document'
-  // Keep the suffix even when the title contains multi-byte characters.
-  const encoder=new TextEncoder()
-  let name=''
-  let bytes=0
-  for(const char of base){
-    bytes+=encoder.encode(char).length
-    if(bytes>240)break
-    name+=char
-  }
-  return name+'.md'
 }
 
 function UndoExample(){
@@ -95,7 +82,7 @@ function SaveBadge({status,role,editable,pending}:{status:string,role:string,edi
   </div>
 }
 
-export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,drafts}:EditorProps) {
+export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,blocked}:EditorProps) {
   const [panel,setPanel]=useState<Panel>()
   const [count,setCount]=useState(0)
   const [lastSaved,setLastSaved]=useState(()=>Date.parse(updatedAt))
@@ -120,6 +107,8 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,dr
   const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,compose:(selection:Selection|null,element:HTMLElement)=>void,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
   const [status,setStatus] = useState('Connecting…')
   const [role,setRole] = useState('')
+  const documentTitle=useRef(title)
+  documentTitle.current=title
   const marker=useRef<string|null>(null)
   const [replica,setReplica]=useState(0)
   const [historyRevision,refreshHistory]=useState(0)
@@ -270,9 +259,9 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,dr
     function restart(next:string|null){
       if(stopped)return
       ready=false;stopped=true;access('');ws?.close()
-      void isolate(name,id,marker.current,next).then(()=>{
+      void blockPending(name,id,marker.current,next,documentTitle.current).then(()=>{
         marker.current=next;setPendingCount(0);setStatus('Reconnecting…');setReplica(v=>v+1)
-      }).catch(()=>{setStorageError(true);setStatus('Recovery storage unavailable')})
+      }).catch(()=>{setStorageError(true);setStatus('Local storage unavailable')})
     }
     function emit(update:Uint8Array) {
       setStatus('Syncing')
@@ -368,7 +357,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,dr
         ready=false
         if ([4001,4003,1008].includes(e.code)) {
           setPeople([]);access('');setStatus('Access ended')
-          if(e.code===4003)void isolate(name,id,marker.current).catch(failed)
+          if(e.code===4003)void blockPending(name,id,marker.current,undefined,documentTitle.current).catch(failed)
           return
         }
         disconnected()
@@ -412,12 +401,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,dr
   const reviewing=!!history.preview || history.loading
   function download(){
     if(!actions.current)return
-    const url=URL.createObjectURL(new Blob([history.preview?.text ?? actions.current.text()],{type:'text/markdown;charset=utf-8'}))
-    const link=document.createElement('a')
-    link.href=url
-    link.download=markdownFilename(title)
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),1000)
+    downloadMarkdown(title,history.preview?.text ?? actions.current.text())
   }
   return <div className="writing-room">
     <div className="editing-bar">
@@ -441,7 +425,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,dr
         {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
       </div>
     </div>
-    <SyncBanner offline={status==='Offline' && !storageError && editable} drafts={drafts}/>
+    <SyncBanner offline={status==='Offline' && !storageError && editable} blocked={blocked}/>
     {role==='viewer' && <div className="viewer-banner">You have view access. Ask the owner for edit or comment access.</div>}
     <div className="room-body">
       <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={event=>{

@@ -170,13 +170,13 @@ If Dinesh renames “Untitled document” to “Budget Report”, Rahul sees the
 
 After an owner confirms deletion, PostgreSQL [removes dependent rows](../database/README.md#discussion-cleanup). The server closes sockets in that document’s editor room with code `4003` and reason `Document deleted`. The dashboard receives `documents_changed` and fetches its authorized list.
 
-The editor stops syncing and reports `Access ended` if still mounted. The refreshed list removes the document. IndexedDB reconciliation preserves pending text as a [local recovery draft](../sync/README.md#reconnect-decision-tree).
+The editor stops syncing and reports `Access ended` if still mounted. The refreshed list removes the document. IndexedDB reconciliation preserves pending text as a [blocked batch](../sync/README.md#reconnect-decision-tree).
 
 ### Missed deletion event
 
 On reconnect the server checks document access before exchanging text. A deleted document and a lost final grant both produce close code `4003`. The client does not need deletion history to recover pending work.
 
-Stop synchronization and retain pending edits in a [local recovery draft](../sync/README.md#reconnect-decision-tree) for copying. Never automatically replay them into an unavailable document. If a user still has read access after a downgrade, keep the draft separate from the authorized read-only copy.
+Stop synchronization and retain pending edits in a [blocked batch](../sync/README.md#reconnect-decision-tree) for copying. Never automatically replay them into an unavailable document. If a user still has read access after a downgrade, keep the blocked text separate from the authorized read-only copy.
 
 Transient connection failures trigger a retry. An expired session requires sign-in.
 

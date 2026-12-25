@@ -30,7 +30,7 @@ The page numbers include the cover. The [reviewer walkthrough](../../TESTING.md)
 
 ## Our choices and the limits of the brief
 
-Owner-only rename, no recycle bin, plain Markdown, a session-only undo stack, independent same-role links and a local recovery draft are product decisions. Individual member blocking, rich text, public search, a full per-keystroke audit trail and cross-instance broadcasting are outside the agreed scope.
+Owner-only rename, no recycle bin, plain Markdown, a session-only undo stack, independent same-role links and the Sync blocked banner are product decisions. Individual member blocking, rich text, public search, a full per-keystroke audit trail and cross-instance broadcasting are outside the agreed scope.
 
 The history illustration shows version numbers and a named automatic save. Folio shows version numbers, timestamps and labels. Automatic saves have no author. The guide calls for automatic snapshots and a way to restore.
 

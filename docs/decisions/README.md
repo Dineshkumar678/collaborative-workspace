@@ -55,7 +55,7 @@ See [sharing scenarios](../access/README.md) and [database constraints](../datab
 | 024 | Use BIGINT identity for versions, display time and optional label | Avoid per-document counters. Validate scope and authorization regardless of ID predictability |
 | 025 | Derive version type from label and restore source | Require a nonblank manual label. Record who manually saved or restored. Automatic saves have no individual actor |
 | 026 | Restore by appending a version and preserving the previous head | History remains accessible. Compare the latest restore event ID when reconnecting |
-| 027 | Local recovery draft for rejected or stale work | Preserve copyable text without silently replaying edits after revocation or restoration |
+| 027 | Sync blocked for rejected or stale work | Preserve copyable text without silently replaying edits after revocation or restoration |
 | 028 | Use one secondary B-tree on `document_versions (document_id, id DESC)` for history and latest restore lookup | We expect short histories. Scanning a document’s versions for the latest restore is acceptable. Defer a restore-only partial index until measurements justify it |
 | 029 | Validate [version field combinations](../database/README.md#valid-version-fields) in the backend and enforce the same three cases with one PostgreSQL CHECK | Give useful feedback and prevent inconsistent rows from other write paths. Keep both layers aligned when the rules change |
 | 030 | Use a [simple foreign key for the restore source](../database/README.md#restore-source-document). Check the document and version together in the backend | Keeps the schema simple. A direct database write can still reference another document’s version, so every restore path must enforce the scope |
@@ -113,7 +113,7 @@ See [sync and restore](../sync/README.md). If a choice changes, record what repl
 
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
-| 058 | [Close the matching editor socket on deletion](../backend/README.md#deletion-in-an-open-editor) and send `documents_changed` to dashboard tabs | Close code 4003 stops synchronization. Preserve pending changes in a local draft |
+| 058 | [Close the matching editor socket on deletion](../backend/README.md#deletion-in-an-open-editor) and send `documents_changed` to dashboard tabs | Close code 4003 stops synchronization. Preserve pending changes as a blocked batch |
 | 059 | [Recheck access on reconnect](../backend/README.md#missed-deletion-event) | A missing document and a revoked final grant both end access. Isolate unsynced text without replaying it |
 
 ## Sharing API

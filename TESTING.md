@@ -26,7 +26,7 @@ Use a fresh shared document with Edit permission for B. For a manual disconnect,
 1. Both profiles open the same saved text `ABCDE`. Wait for **Saved** in both.
 2. Take B offline and check the banner. B deletes `D` and sees `ABCE` with pending work. A inserts `X` after `A` and sees `AXBCDE`.
 3. Reconnect B. Both should converge to `AXBCE` and return to Saved. Reopen the document to confirm persistence.
-4. Repeat with a different local edit. This time A revokes B’s only editing link before B reconnects. B should select **View draft** in the sync banner to see the pending text. If B loses all access, the banner appears on Your Documents. A’s document should remain unchanged.
+4. Repeat with a different local edit. This time A revokes B’s only editing link before B reconnects. B should see **Sync blocked**. Check **Copy** and **Download Markdown** against the complete local text. Cancel **Discard**, reopen the browser and verify the changes remain. Confirm **Discard** and verify the banner stays gone after reload. If B loses all access, the banner appears on Your Documents. A’s document should remain unchanged.
 
 The automated offline suite also closes and relaunches a persistent browser while offline. A private window can discard local storage on close. Keep the same origin, profile and unexpired session.
 
@@ -57,7 +57,7 @@ node tests/guide.mjs
 | `smoke.mjs` | HTTP serving, concurrent sign-in, legacy cookie rejection and sign-out work |
 | `collaboration.mjs` | Two clients converge, reopen saved data and respect role changes |
 | `browser.spec.ts` | Browser journeys pass, including grid previews, responsive layouts, document actions, comments and restore |
-| `offline.mjs` | Four restart scenarios pass for merge, restore, downgrade and revocation |
+| `offline.mjs` | Five restart scenarios cover merge, restore, downgrade, revocation and deletion |
 | `guide.mjs` | Local typing samples complete within one second and presence samples within two seconds. Selection, role and offline banner checks pass |
 
 The [workflow](.github/workflows/ci.yml) runs these stages on pushes and pull requests. For failures, run `docker compose ps`, inspect `docker compose logs --tail 100 app postgres` and confirm the test origin matches the running application. See the [extended test plan](docs/testing/README.md) for additional edge cases.

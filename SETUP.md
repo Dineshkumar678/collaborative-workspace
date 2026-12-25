@@ -135,4 +135,4 @@ Folio reads environment variables from the process. There is no application-leve
 | Port already allocated | Set `export WORKSPACE_PORT=18081` before Compose, or `export PORT=18081` before native startup. Open `http://127.0.0.1:18081` and set `BASE_URL` accordingly for tests |
 | App unhealthy or migration failed | Run `docker compose logs --tail 100 app postgres`. For native setup check the role, password, database owner and active schema. Preserve existing data |
 | Name already in use | Use a distinct name or sign out of the other session. Closing a tab leaves the session active |
-| Offline work seems missing | Reopen the exact original origin, profile and account. Check for a local recovery draft. Avoid clearing site data while edits are pending |
+| Offline work seems missing | Reopen the exact original origin, profile and account. Look for **Sync blocked** in the document or on Your Documents. Avoid clearing site data while edits are pending |

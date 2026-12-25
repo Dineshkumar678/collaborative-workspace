@@ -2,6 +2,8 @@
 
 [Open the live workspace](https://folio-1047559536788.asia-south1.run.app) · [Local setup](SETUP.md) · [Architecture](ARCHITECTURE.md) · [Testing guide](TESTING.md)
 
+[Technical guide (PDF)](docs/Folio-Technical-Guide.pdf) · [Technical guide (Markdown)](docs/Folio-Technical-Guide.md)
+
 Folio is a collaborative Markdown workspace. Collaborators can edit the same document, discuss a passage, restore an earlier version and keep writing through a network outage.
 
 **Use sample data only.** This demo uses a display name as its only credential. After sign-out or a 12-hour session expiry, anyone who enters the same name can resume that account. Use a unique test name and keep invitation links private.
@@ -76,7 +78,7 @@ PostgreSQL stores document metadata, sharing grants, discussions and accepted te
 - **Offline work.** Open a document online first. A service worker caches the interface and IndexedDB stores the local replica and pending edit IDs. Reopen it in the same browser profile and origin while the session is valid. Text editing and Markdown export work offline. Comments, sharing and versions require a connection. Clearing site data can erase unsynced changes.
 - **Reconnect.** The server checks the session, role and latest restore ID. Yjs state vectors identify missing insertions. Updates also carry deletion information, since deleting text alone does not advance an insertion clock. Reapplying the same update leaves the text unchanged. Acknowledgements clear the corresponding pending edits.
 - **Conflicts.** If the starting text is `ABCDE`, one person inserts `X` after `A` and another deletes `D` offline, both copies converge to `AXBCE`. Stable item IDs keep the deletion attached to the intended text. Simultaneous insertions both survive in a deterministic order. Writers may still need to edit the resulting wording.
-- **Recovery.** If editing access is lost or a restore supersedes pending work, Folio isolates the unsynced text in a copyable local recovery draft. Choose **View draft** in the sync banner to copy the text. If the document is no longer accessible, find the banner on Your Documents.
+- **Sync blocked.** If a restore, deletion or permission change prevents a safe merge, Folio keeps the full local text on this device without retrying those edits. Use **Copy** or **Download Markdown** in the document banner, or on Your Documents if access is gone. Only a confirmed **Discard** removes that copy from Folio. Clearing browser storage also erases local work.
 
 See the [architecture and database relationships](ARCHITECTURE.md) and [worked synchronization example](docs/sync/README.md).
 
@@ -89,6 +91,6 @@ Follow the [two-browser walkthrough and automated checks](TESTING.md). The [CI w
 | Tool | How it was used | How it helped |
 | --- | --- | --- |
 | OpenAI ChatGPT | Interpreted the brief, compared architecture choices and worked through concurrent edits, deletion and permission changes | Turned ambiguous cases into concrete examples and expected outcomes for testing |
-| OpenAI Codex | Implemented and refined React, Express, SQL migrations, Yjs sync, IndexedDB recovery and deployment tooling. Wrote tests and documentation, ran the application from a fresh clone and checked the live release | Made two-browser tests repeatable, caught mobile layout and setup problems, and verified that offline drafts survive restarts and permission changes |
+| OpenAI Codex | Implemented and refined React, Express, SQL migrations, Yjs sync, IndexedDB recovery and deployment tooling. Wrote tests and documentation, ran the application from a fresh clone and checked the live release | Made two-browser tests repeatable, caught mobile layout and setup problems, and verified that blocked edits survive restarts and permission changes |
 
 [Project handbook](docs/README.md) · [Decision history](docs/decisions/README.md) · [Work log](docs/log/README.md)

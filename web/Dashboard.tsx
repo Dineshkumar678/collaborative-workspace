@@ -5,7 +5,7 @@ import {ConfirmModal} from './Modal'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
 
-import {cachedList,draftsFor,reconcile} from './offline'
+import {cachedList,blockedFor,watchBlocked,reconcile} from './offline'
 import './dashboard.css'
 import './editor.css'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
@@ -66,12 +66,16 @@ function Popup({label,icon,children}:{label:string,icon:string,children:ReactNod
 
 export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>void, initial?:string, name: string, onExpired: () => void }) {
   const [rows, setRows] = useState<DocumentSummary[]>()
-  const [localDrafts,setLocalDrafts]=useState<Awaited<ReturnType<typeof draftsFor>>>([])
+  const [blocked,setBlocked]=useState<Awaited<ReturnType<typeof blockedFor>>>([])
+  const [blockedError,setBlockedError]=useState(false)
   useEffect(()=>{
     let active=true
-    const loadDrafts=()=>void draftsFor(name).then(d=>{if(active)setLocalDrafts(d)}).catch(()=>{})
-    loadDrafts();window.addEventListener('folio-drafts',loadDrafts)
-    return ()=>{active=false;window.removeEventListener('folio-drafts',loadDrafts)}
+    const refresh=()=>void blockedFor(name).then(items=>{
+      if(active){setBlocked(items);setBlockedError(false)}
+    }).catch(()=>{if(active)setBlockedError(true)})
+    const stop=watchBlocked(refresh)
+    refresh()
+    return ()=>{active=false;stop()}
   },[name])
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(true)
@@ -102,8 +106,9 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       if (!response.ok) throw new Error('List unavailable')
       const data = await response.json()
       if (!request.signal.aborted) {
+        const previous=cachedList(name)
         localStorage.setItem('folio-list:'+name,JSON.stringify(data.documents))
-        void reconcile(name,data.documents).catch(()=>{})
+        void reconcile(name,data.documents,previous).catch(()=>setBlockedError(true))
         setRows(data.documents)
         setSelected(id => data.documents.some((d: DocumentSummary) => d.id === id) ? id : undefined)
         setRenaming(id => data.documents.some((d: DocumentSummary) => d.id === id) ? id : undefined)
@@ -252,12 +257,8 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     if(!selected && renaming && !visible.some(doc=>doc.id===renaming))setRenaming(undefined)
   },[rows,pages,selected,renaming,activePage,filter])
   const target=rows?.find(doc=>doc.id===deleting && doc.role==='owner')
-  // Older sessions stored drafts in sessionStorage before IndexedDB recovery.
-  const legacyPrefix='folio-draft:'+name+':'
-  const drafts=[...localDrafts,...Object.keys(sessionStorage)
-    .filter(key=>key.startsWith(legacyPrefix))
-    .map(key=>({key,id:key.slice(legacyPrefix.length),text:sessionStorage.getItem(key) ?? ''}))]
   const feedback = <>
+    {blockedError && <p role="alert">Couldn’t load offline changes. Check browser storage before clearing site data.</p>}
     {target && <ConfirmModal heading="Delete document?" action="Delete document" danger
       close={()=>setDeleting(undefined)} confirm={()=>{setDeleting(undefined);void save('DELETE',target.id)}}>
       This permanently deletes <strong>“{target.title}”</strong> for everyone. This cannot be undone.
@@ -267,7 +268,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     {busy && !rows && <p role="status">Loading documents…</p>}
   </>
   if (current) return <Suspense fallback={<p>Opening editor…</p>}>
-    <Editor drafts={drafts.filter(d=>d.id===current.id)} key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
+    <Editor blocked={blocked.filter(d=>d.id===current.id)} key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
       titleControl={<>
         <button className="editor-home" aria-label="Home" title="Home" disabled={saving} onClick={home}>
           <Brand compact/>
@@ -312,7 +313,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     <div className="library-body">
     {failed && <button className="quiet" onClick={load}>Try again</button>}
     {feedback}
-    {rows && <SyncBanner drafts={drafts.filter(d=>!rows.some(doc=>doc.id===d.id))}/>}
+    {rows && <SyncBanner blocked={blocked.filter(d=>!rows.some(doc=>doc.id===d.id))}/>}
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
     {!!rows?.length && <>
