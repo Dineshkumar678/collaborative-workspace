@@ -374,6 +374,34 @@ test('editor fits long titles, participant names and unbroken text',async({page}
     await page.reload()
     await page.getByRole('button',{name:title,exact:true}).click()
     await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    const content=page.getByLabel('Document content')
+    for(const width of [360,960]){
+      await page.setViewportSize({width,height:700})
+      await content.click()
+      const finish=await page.evaluateHandle(()=>{
+        const badge=document.querySelector('.save-state')!
+        const positions=new Set<string>()
+        const states:string[]=[]
+        const sample=()=>{
+          const state=badge.getAttribute('data-status')!
+          if(states.at(-1)!==state)states.push(state)
+          positions.add(JSON.stringify(['.participants','.save-state','.editing-tools','.cm-line'].map(selector=>{
+            const {x,y,width}=document.querySelector(selector)!.getBoundingClientRect()
+            return [x,y,width]
+          })))
+        }
+        sample()
+        const observer=new MutationObserver(sample)
+        observer.observe(document.querySelector('.writing-room')!,{subtree:true,childList:true,attributes:true,characterData:true})
+        return ()=>{sample();observer.disconnect();return {states,positions:[...positions]}}
+      })
+      await page.keyboard.type('Folio',{delay:90})
+      await expect(page.locator('[data-status=Saved]')).toBeVisible()
+      const result=await finish.evaluate(read=>read())
+      expect(result.states).toEqual(['Saved','Syncing','Saved'])
+      expect(result.positions,'typing at '+width).toHaveLength(1)
+      await finish.dispose()
+    }
     await page.getByLabel('Document content').fill('M'.repeat(500))
     await expect(page.locator('footer')).toContainText(name)
     for(const width of [320,360,430,768,810,960,1440]){

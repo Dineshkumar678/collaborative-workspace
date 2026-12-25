@@ -19,6 +19,7 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
 .editing-bar .avatar { width:34px; height:34px; border:2px solid white; font-size:14px; margin-right:-5px }
 .editing-bar .participants li:last-child .avatar { margin-right:0 }
 .save-state { font-size:15px; font-weight:600; color:#385591; background:#eef3ff; border:1px solid #d6e0ff; border-radius:24px; padding:5px 14px }
+.save-state:is([data-status=Saved],[data-status=Syncing]):has(.sr-label) { flex:0 0 7.4em; padding-inline:4px; text-align:center; white-space:nowrap }
 .save-state::before { content:''; display:inline-block; margin-right:6px; width:11px; height:11px; border-radius:50%; background:currentColor }
 .save-state[data-status=Saved] { color:#177739; background:#eff8f1; border-color:#bde6ca }
 .save-state[data-status=Offline] { color:#805205; background:#fff6de; border-color:#f7db99 }
@@ -58,6 +59,7 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
 .room-panel pre,.room-panel article p { white-space:pre-wrap; overflow-wrap:anywhere }
 .room-panel ul { padding-left:16px }
 .writing-room footer { justify-content:space-between; padding:12px 20px; border-top:1px solid #d9e0ea; color:#59657c; font-size:15px; max-height:20dvh; overflow:auto }
+.writing-room footer time { min-width:min(15em,100%); text-align:right; margin-left:auto; font-variant-numeric:tabular-nums }
 @media(max-width:950px){
   .editing-bar,.editing-tools { gap:7px }
   .editing-tools button { padding:8px 10px; font-size:14px }

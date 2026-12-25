@@ -155,3 +155,7 @@ Matched the page 3 document dashboard, with an account menu and responsive rows.
 ## Screen 3 · Editor and presence
 
 Updated the editor using page 4 of the screen guide. Added the document sidebar, compact toolbar, named caret labels, online list and relative save time. Browser checks cover long text at seven widths from 320 to 1440 px, navigation, cursor visibility and presence.
+
+## Screen 3 · Typing stability
+
+The badge shows Syncing immediately and returns to Saved after 600 ms without another sync following acknowledgement. The network and local persistence still handle each edit immediately. Only offline edits show a pending count above the document. The toolbar uses larger mirrored undo and redo arrows. Chrome checks measure the toolbar and text position throughout a typing burst.

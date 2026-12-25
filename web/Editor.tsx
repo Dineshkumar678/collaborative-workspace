@@ -42,9 +42,23 @@ function savedTime(timestamp:number,now:number) {
 }
 
 function UndoIcon(){
-  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 6l3 3 3-3M5 9a4.5 4.5 0 0 1 9 0"/>
+  return <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v4"/>
   </svg>
+}
+
+// Only smooth the badge. Sending edits and enabling version saves use the real sync state.
+function SaveBadge({status,role,editable}:{status:string,role:string,editable:boolean}){
+  const [typing,setTyping]=useState(false)
+  useEffect(()=>{
+    if(status==='Saved'){
+      const timer=setTimeout(()=>setTyping(false),600)
+      return ()=>clearTimeout(timer)
+    }
+    setTyping(status==='Syncing')
+  },[status])
+  const label=status==='Saved' && typing ? 'Syncing' : status
+  return <div className="save-state" data-status={label} aria-live="polite"><span className={editable?'sr-label':''}>{role} · </span>{label}</div>
 }
 
 export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:EditorProps) {
@@ -276,7 +290,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       <button className="drawer-toggle" aria-label="Show documents" aria-expanded={panel==='documents'} onClick={()=>toggle('documents')}>☰</button>
       <div className="editing-title" title={title}>{titleControl}</div>
       <Participants people={people}/>
-      <div className="save-state" data-status={status} aria-live="polite"><span className={editable?'sr-label':''}>{role} · </span>{status}</div>
+      <SaveBadge role={role} status={status} editable={editable}/>
       <div className="editing-tools">
         {editable && <>
           <button aria-label="Undo" title="Undo" disabled={!canUndo} onClick={()=>actions.current?.undo()}><UndoIcon/></button>
@@ -294,7 +308,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         {feedback}
         {status==='Offline' && !storageError && editable &&
           <p className="offline-banner" role="status">You’re offline. Keep typing. Your changes stay on this device and sync when you reconnect with editing access.</p>}
-        {pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
+        {status==='Offline' && pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
         {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
         <h1>{title}</h1>
         <div className="editor" ref={host}/>
