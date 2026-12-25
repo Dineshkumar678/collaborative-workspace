@@ -540,3 +540,82 @@ test('search, pagination, in-place renaming and editor Home',async({page})=>{
     await page.request.delete(base+'/api/session',{headers})
   }
 })
+
+test('Screen 5 separates interleaved edits and exports the current Markdown offline',async({page,browser})=>{
+  const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const headers={'X-Workspace':'1'}
+  const peer=await browser.newPage()
+  const suffix=randomUUID().slice(0,8)
+  const title='Q1 Plan.md'
+  for(const [client,name] of [[page,'Alex'],[peer,'Priya']] as const){
+    await client.goto(base)
+    await client.request.post(base+'/api/session',{headers,data:{displayName:name+suffix}})
+  }
+  const {id}=await (await page.request.post(base+'/api/documents',{headers})).json()
+  const path=base+'/api/documents/'+id
+  try{
+    await page.request.patch(path,{headers,data:{title}})
+    const {token}=await (await page.request.post(path+'/links',{headers,data:{role:'editor'}})).json()
+    await peer.request.post(base+'/api/invitations/join',{headers,data:{token}})
+    for(const client of [page,peer]){
+      await client.reload()
+      await client.getByRole('button',{name:title,exact:true}).click()
+      await expect(client.locator('[data-status=Saved]')).toBeVisible()
+    }
+    const mine=page.getByLabel('Document content')
+    const theirs=peer.getByLabel('Document content')
+    const button=(name:string)=>page.getByRole('button',{name,exact:true})
+    await expect(button('Undo')).toBeDisabled()
+    await mine.click()
+    await page.keyboard.insertText('# Alex')
+    await expect(theirs).toContainText('# Alex')
+    await expect(peer.getByRole('button',{name:'Undo',exact:true})).toBeDisabled()
+    await theirs.press('End')
+    await peer.keyboard.insertText('\nPriya')
+    await expect(mine).toContainText('Priya')
+    await mine.locator('.cm-line').last().click()
+    await mine.press('End')
+    await page.keyboard.insertText('\nAnother')
+    await expect(theirs).toContainText('Another')
+    await mine.press('ControlOrMeta+z')
+    await expect(theirs).not.toContainText('Another')
+    await expect(theirs).toContainText('# Alex')
+    await expect(theirs).toContainText('Priya')
+    await mine.press('ControlOrMeta+Shift+z')
+    await expect(theirs).toContainText('Another')
+    for(const width of [320,960]){
+      await page.setViewportSize({width,height:730})
+      await button('Undo').hover()
+      const example=page.getByRole('tooltip')
+      await expect(example).toBeVisible()
+      await expect(example).toContainText('Only Alex’s last edit is gone.')
+      expect(await example.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy()
+      await page.keyboard.press('Escape')
+      await expect(example).toHaveCount(0)
+    }
+    await button('Undo').click()
+    await expect(theirs).not.toContainText('Another')
+    await expect(button('Redo')).toBeEnabled()
+    await button('Redo').click()
+    await expect(theirs).toContainText('Another')
+    await expect(button('Redo')).toBeDisabled()
+    await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    await page.context().setOffline(true)
+    await expect(page.locator('[data-status=Offline]')).toBeVisible()
+    await page.setViewportSize({width:320,height:720})
+    await mine.locator('.cm-line').last().click()
+    await mine.press('End')
+    await page.keyboard.insertText(' **offline** ✓')
+    const downloading=page.waitForEvent('download')
+    await button('Export Markdown').click()
+    const file=await downloading
+    expect(file.suggestedFilename()).toBe(title)
+    const {readFile}=await import('node:fs/promises')
+    expect(await readFile(await file.path(),'utf8')).toBe('# Alex\nPriya\nAnother **offline** ✓')
+  }finally{
+    await page.context().setOffline(false)
+    await page.request.delete(path,{headers})
+    for(const client of [page,peer])await client.request.delete(base+'/api/session',{headers})
+    await peer.close()
+  }
+})

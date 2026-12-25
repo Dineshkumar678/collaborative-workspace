@@ -48,6 +48,33 @@ function UndoIcon(){
   </svg>
 }
 
+function markdownFilename(title:string){
+  const base=title.replace(/[\\/:*?"<>|]/g,'-').replace(/\.md$/i,'').trim() || 'Document'
+  // Keep the suffix even when the title contains multi-byte characters.
+  const encoder=new TextEncoder()
+  let name=''
+  let bytes=0
+  for(const char of base){
+    bytes+=encoder.encode(char).length
+    if(bytes>240)break
+    name+=char
+  }
+  return name+'.md'
+}
+
+function UndoExample(){
+  return <div className="undo-example" role="tooltip" id="undo-example">
+    <div><b>Before</b>
+      <span>Alex adds a line</span><span className="peer-line">Priya adds a line</span><span>Alex adds another</span>
+    </div>
+    <strong>Alex: Undo <span aria-hidden="true">→</span></strong>
+    <div><b>After</b>
+      <span>Alex adds a line</span><span className="peer-line">Priya adds a line</span>
+      <p>Only Alex’s last edit is gone.</p>
+    </div>
+  </div>
+}
+
 // Only smooth the badge. Sending edits and enabling version saves use the real sync state.
 function SaveBadge({status,role,editable}:{status:string,role:string,editable:boolean}){
   const [typing,setTyping]=useState(false)
@@ -67,12 +94,13 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   const [count,setCount]=useState(0)
   const [lastSaved,setLastSaved]=useState(()=>Date.parse(updatedAt))
   const [now,setNow]=useState(Date.now)
+  const [showExample,setShowExample]=useState(false)
   const [canUndo,setCanUndo]=useState(false)
   const [canRedo,setCanRedo]=useState(false)
   function toggle(next:Panel){setPanel(old=>old===next?undefined:next)}
   useEffect(()=>{
     const tick=setInterval(()=>setNow(Date.now()),5000)
-    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setPanel(undefined)}
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setPanel(undefined);setShowExample(false)}}
     window.addEventListener('keydown',escape)
     return ()=>{clearInterval(tick);window.removeEventListener('keydown',escape)}
   },[])
@@ -95,7 +123,8 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     const doc = new Y.Doc()
     const text = doc.getText('body')
     const awareness = new Awareness(doc)
-    const manager = new Y.UndoManager(text,{captureTimeout:1000})
+    // Only CodeMirror's local binding registers as a tracked edit origin.
+    const manager = new Y.UndoManager(text,{captureTimeout:1000,trackedOrigins:new Set()})
     function updateUndo(){
       setCanUndo(manager.canUndo())
       setCanRedo(manager.canRedo())
@@ -150,7 +179,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       if(from?.type!==text || to?.type!==text || from.index>=to.index)return null
       return {from:from.index,to:to.index}
     }
-    actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString(),
+    actions.current={undo:()=>{manager.undo();view.focus()},redo:()=>{manager.redo();view.focus()},text:()=>text.toString(),
       selection:()=>{
         const {from,to}=view.state.selection.main
         if(from===to)return null
@@ -168,10 +197,14 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         return true
       }
     }
-    text.observe(()=>refreshAnchors(v=>v+1))
+    const remote = Symbol('remote')
+    text.observe((_,transaction)=>{
+      // Separate two local typing bursts if a collaborator edited between them.
+      if(transaction.origin===remote)manager.stopCapturing()
+      refreshAnchors(v=>v+1)
+    })
     let ws: WebSocket, ready=false, stopped=false, writable=false, dirty=false, seq=0, clock=0
     let retry:number, cursorTimer:number|undefined
-    const remote = Symbol('remote')
     const outstanding=new Set<string>()
     let sent=new Set<string>()
     let roleName=''
@@ -314,10 +347,11 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   },[composer,composing,replica])
   const editable=role==='editor'||role==='owner'
   function download(){
-    const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
+    if(!actions.current)return
+    const url=URL.createObjectURL(new Blob([actions.current.text()],{type:'text/markdown;charset=utf-8'}))
     const link=document.createElement('a')
     link.href=url
-    link.download=title+'.md'
+    link.download=markdownFilename(title)
     link.click()
     setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
@@ -329,11 +363,15 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       <SaveBadge role={role} status={status} editable={editable}/>
       <div className="editing-tools">
         {editable && <>
-          <button aria-label="Undo" title="Undo" disabled={!canUndo} onClick={()=>actions.current?.undo()}><UndoIcon/></button>
-          <button aria-label="Redo" title="Redo" disabled={!canRedo} onClick={()=>actions.current?.redo()}><UndoIcon/></button>
+          <button aria-label="Undo" title="Undo (Ctrl or Cmd + Z)" aria-keyshortcuts="Control+Z Meta+Z" aria-description="Undo your last edit (Ctrl or Cmd + Z)"
+            disabled={!canUndo} onMouseEnter={()=>setShowExample(true)} onMouseLeave={()=>setShowExample(false)}
+            onFocus={e=>setShowExample(e.currentTarget.matches(':focus-visible'))} onBlur={()=>setShowExample(false)}
+            onClick={()=>{setShowExample(false);actions.current?.undo()}}><UndoIcon/></button>
+          <button aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" title="Redo (Ctrl or Cmd + Shift + Z)"
+            disabled={!canRedo} onClick={()=>actions.current?.redo()}><UndoIcon/></button>
         </>}
         <button aria-expanded={panel==='comments'} onClick={()=>toggle('comments')}>Comments {count}</button>
-        <button aria-label="Export Markdown" onClick={download}>Export</button>
+        <button aria-label="Export Markdown" title="Download current text as Markdown" disabled={!role} onClick={download}>Export</button>
         <button aria-label="Version history" aria-expanded={panel==='history'} onClick={()=>toggle('history')}>History</button>
         {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
       </div>
@@ -348,6 +386,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
         <h1>{title}</h1>
         <div className="editor" ref={host}/>
+        {editable && canUndo && showExample && <UndoExample/>}
       </div>
       {role && <aside hidden={!panel || panel==='documents'} className="room-panel" data-panel={panel}>
         <button className="quiet close-panel" aria-label="Close panel" onClick={()=>setPanel(undefined)}>×</button>

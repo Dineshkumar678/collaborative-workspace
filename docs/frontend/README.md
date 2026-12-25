@@ -125,3 +125,9 @@ The quoted passage links back to its current Yjs range. Orphaned threads show th
 Dashboard filters the existing list by case-insensitive title before slicing it into pages of ten. A search starts at page one. When access or deletion changes the page count, navigation stays within the remaining pages. Home returns to the dashboard with the existing search and page. The editor sidebar still offers every accessible document.
 
 Owners can choose Rename from the row menu or click the editor toolbar title. The same inline input replaces the title in either location. Enter submits the existing PATCH request and Escape cancels it.
+
+## Screen 5 · Undo, redo and export
+
+Only the local CodeMirror binding registers its origin with the Yjs undo manager. A remote text edit ends the current typing group, so the next local edit can be undone independently. Toolbar actions return focus to the editor. The Before and After illustration lives outside CodeMirror. It stacks vertically when the writing area is narrow.
+
+Export reads the live Yjs text and produces a Markdown file locally. The filename replaces unsupported characters, keeps one .md extension and limits the base to 240 UTF-8 bytes.

@@ -169,3 +169,7 @@ Matched page 5 with a yellow selection, inline composer, threaded replies, resol
 Added inline rename, title search, pagination and an editor Home button. Tested navigation with eleven documents at phone width, including cancelled and saved title edits.
 
 The editor sidebar keeps Documents and + New document above a separately scrolling document list. The same controls stay in place in the mobile drawer.
+
+## Screen 5 · Undo, redo and export
+
+Applied the page 6 behavior to the existing editor toolbar. Preserved the updated arrows, Home button and pinned document creation action. Added a two-browser regression test for interleaved edits, keyboard shortcuts, button states, responsive example layout and the exact contents of an offline Markdown download.

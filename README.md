@@ -32,6 +32,12 @@ Open a document, choose **Share**, select a role and create a link. Open it in a
 
 Choose the **Home** icon to return to your dashboard search and page. Select another document in the sidebar or open ☰ on a phone. **+ New document** stays at the top while you scroll the list. Colored initials match the named cursors. The footer lists everyone online and shows when the document was last saved. Check the save indicator before closing a tab. Use **Comments**, **History** or **Share** to open a panel and Escape to close it. Only owners can share.
 
+### Undo, redo and export
+
+Use **Ctrl+Z** or **Cmd+Z** to undo your last edit in the current editing session. Add **Shift** to redo it. The arrows in the toolbar perform the same actions. Hover over an enabled Undo button or focus it with the keyboard to see the guide’s Before and After example below the document. Escape dismisses it.
+
+**Export** downloads the current text as UTF-8 Markdown, including offline changes. The file excludes comments, cursor labels and the example.
+
 ## Verify
 
 Use Node.js 22.16+ and a running Compose stack for the integration checks.

@@ -103,3 +103,27 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
   .editing-title { flex-basis:95px; gap:2px }
   .editing-title .editor-home,.editing-title .popup-trigger { width:26px }
 }
+
+/* The illustration is separate from the editable text and the export. */
+.editing-tools button:is([aria-label=Undo],[aria-label=Redo]) { padding-inline:12px; min-width:42px }
+.writing-page .editor:has(+ .undo-example) { flex:0 0 auto }
+.undo-example {
+  display:grid; grid-template-columns:1fr auto 1fr; gap:clamp(12px,3vw,32px); align-items:center;
+  width:100%; max-width:700px; pointer-events:none;
+}
+.undo-example > div { align-self:stretch; display:flex; flex-direction:column; align-items:start; gap:16px; padding:18px; border:1px solid #d7deea; border-radius:13px }
+.undo-example b { font-size:14px }
+.undo-example div span { padding:1px 5px; border-radius:4px; background:#e6ecfc; color:#111; max-width:100% }
+.undo-example div .peer-line { background:#e3f4e8 }
+.undo-example strong { color:#2856d6; text-align:center }
+
+.undo-example p { margin:0 }
+.writing-page:has(.undo-example) { container-type:inline-size }
+@container (max-width:570px) {
+  .undo-example { grid-template-columns:1fr; max-width:340px }
+  .undo-example strong span { display:inline-block; transform:rotate(90deg) }
+  .undo-example > div { padding:12px; gap:8px }
+}
+@media(min-width:801px) and (max-width:950px) {
+  .editing-tools button:is([aria-label=Undo],[aria-label=Redo]) { padding-inline:9px }
+}
