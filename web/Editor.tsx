@@ -133,7 +133,21 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     manager.on('stack-item-added',updateUndo)
     manager.on('stack-item-popped',updateUndo)
     const permission = new Compartment()
-    const permissions = (write:boolean) => [EditorState.readOnly.of(!write),EditorView.editable.of(write), keymap.of(write ? yUndoManagerKeymap : [])]
+    const permissions = (write:boolean) => [
+      EditorState.readOnly.of(!write),EditorView.editable.of(write),
+      // Some keyboards report lowercase z with Shift held. Handle it before
+      // CodeMirror can match the plain undo binding.
+      write ? EditorView.domEventHandlers({
+        keydown(event,editor){
+          if(event.target!==editor.contentDOM || event.isComposing || event.altKey ||
+             !(event.ctrlKey || event.metaKey) || event.key.toLowerCase()!=='z')return false
+          if(event.shiftKey)manager.redo()
+          else manager.undo()
+          return true
+        }
+      }) : [],
+      keymap.of(write ? yUndoManagerKeymap : [])
+    ]
     // Opening the sidebar rewraps the paragraph. Wait until the drag ends.
     let dragging=false
     let selectionPending=false

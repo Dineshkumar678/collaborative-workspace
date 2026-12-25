@@ -581,7 +581,12 @@ test('Screen 5 separates interleaved edits and exports the current Markdown offl
     await expect(theirs).not.toContainText('Another')
     await expect(theirs).toContainText('# Alex')
     await expect(theirs).toContainText('Priya')
-    await mine.press('ControlOrMeta+Shift+z')
+    // Exercise Ctrl with lowercase z even on Mac, where Cmd normalizes Shift.
+    await mine.press('Control+Shift+z')
+    await expect(theirs).toContainText('Another')
+    await mine.press('ControlOrMeta+z')
+    await expect(theirs).not.toContainText('Another')
+    await mine.press('ControlOrMeta+Shift+KeyZ')
     await expect(theirs).toContainText('Another')
     for(const width of [320,960]){
       await page.setViewportSize({width,height:730})
