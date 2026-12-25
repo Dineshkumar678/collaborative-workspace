@@ -38,7 +38,7 @@ Each local update gets a random ID. A single IndexedDB transaction merges its by
 
 ## Reconnect decision tree
 
-Reopen the socket after timeouts, connection loss or instance restarts. Retry with exponential backoff, jitter and a proposed 30-second cap. Restore the session and check the document before exchanging content.
+Reopen the socket after timeouts, connection loss or instance restarts. The editor schedules a retry after one second on a retryable disconnect. Restore the session and check the document before exchanging content.
 
 | Current state | Action |
 | --- | --- |

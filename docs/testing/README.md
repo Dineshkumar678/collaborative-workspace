@@ -1,8 +1,8 @@
-# Verification and delivery plan
+# Extended verification plan
 
 The browser suite covers invitation preview, joining, collaborative editing, undo/redo, presence and active revocation. Run node tests/collaboration.mjs against Compose for concurrent insertions, database-backed reopen, rejection of a viewer write and highest-role fallback.
 
-[Handbook](../README.md) · [Guide checklist](../requirements/README.md) · [Setup and commands](../../README.md#verify)
+[Handbook](../README.md) · [Guide checklist](../requirements/README.md) · [Setup](../../SETUP.md) · [Test commands](../../TESTING.md#automated-checks)
 
 ## Existing checks
 
@@ -11,14 +11,14 @@ The browser suite covers invitation preview, joining, collaborative editing, und
 | [Session tests](../../tests/sessions.test.ts) | Name normalization, invalid input, expiry, stale sign-out, POST header, session cookie and session lookup using an in-memory store |
 | [Migration checks](../../tests/migrations.mjs) | Run the packaged SQL in a disposable PostgreSQL schema. Verify concurrent startup, history, constraints, rollback and retry |
 | [Smoke test](../../tests/smoke.mjs) | Running app, health, simultaneous name claims, legacy cookie rejection, session recovery, release and UUID reuse against the configured database |
-| [Playwright](../../tests/browser.spec.ts) | Two isolated browsers, including a narrow viewport, conflict message, refresh, sign-out and reuse |
+| [Playwright](../../tests/browser.spec.ts) | Sessions, permissions, layout, previews, discussions, history and collaboration in separate browser contexts |
 | [CI workflow](../../.github/workflows/ci.yml) | Type check, build, tests, fresh Docker stack, migration, smoke and browser checks. Deployment is separate |
 
-Run smoke checks only against an intended test environment. They create an account and sign out. Use demo names and sample content. A passing session suite establishes no coverage of collaboration yet.
+Run smoke checks only against an intended test environment. They create an account and sign out. Use demo names and sample content. Use the collaboration and browser suites for multi-user behavior.
 
-## Proposed checks as features land
+## Extended test cases
 
-Use separate browser contexts for Dinesh (owner), Priya (collaborator) and Rahul (another participant). Keep a second tab in one context for presence tests. Record actual outcomes once implemented.
+Use separate browser contexts for Dinesh (owner), Priya (collaborator) and Rahul (another participant). Keep a second tab in one context for presence tests. These scenarios supplement automated coverage. They include exploratory checks.
 
 | Scenario | What to demonstrate |
 | --- | --- |
@@ -42,7 +42,7 @@ Use separate browser contexts for Dinesh (owner), Priya (collaborator) and Rahul
 | First version · [decision 054](../backend/README.md#first-version) | Create a document and confirm it has no update or version rows. Reopen it untouched. Type a line and wait for server acknowledgement. Before the idle timer fires, rebuild using only PostgreSQL and verify the text survives while history is empty. Trigger the first save and verify the first version contains that line with no earlier blank entry |
 | Creation request body · [decision 074](../backend/README.md#creation-request-body) | With a valid session and workspace header, send one bodyless POST and one with `{}`. Expect two distinct private untitled documents owned by the caller. Send `{"title":"Budget"}`, `{"ownerId":"priya"}`, `[]` and `null` separately. Expect 400 each time and the same document count after all rejected requests |
 | Creation recovery · [decision 055](../backend/README.md#lost-creation-response) | Delay the POST and double-click New document. Verify one submission. Drop the response after commit and reconnect. Expect a list refresh showing the created document and no automatic second POST. Repeat with a rollback before commit and confirm no new row. Include an existing untitled document to check that the browser never guesses which one to open |
-| Rename confirmation · [decision 056](../backend/README.md#renaming-a-document) | Delay the response and verify the row retains its old title with “Saving…”. Confirm success displays the saved title. Reject a blank title and a direct rename from an Editor. Verify both leave the title unchanged. Drop a successful response and confirm a refresh recovers the new title by ID |
+| Rename confirmation · [decision 056](../backend/README.md#renaming-a-document) | Delay the response and verify the inline controls remain disabled until the request finishes. Confirm success displays the saved title. Reject a blank title and a direct rename from an Editor. Verify both leave the title unchanged. Drop a successful response and confirm a refresh recovers the new title by ID |
 | Rename in other tabs · [decision 057](../backend/README.md#renames-in-other-tabs) | Open two documents with identical titles. Delay acknowledgement of Priya’s edit in one. Rename that document as owner. Verify the other authorized tabs refresh via `documents_changed` and REST. Check that only the matching heading and row change and that Priya’s selection, pending text and undo history survive. Reject another rename and verify no notification is sent |
 | Live deletion · [decision 058](../backend/README.md#deletion-in-an-open-editor) | Leave an unsynced line in Priya’s editor for D1. Delete D1 as owner. Verify the matching editor stops sync, explains the deletion and preserves the line for copying. Verify late writes fail, D2 stays open and dashboards remove D1 after refresh. Repeat with a denied or rolled-back deletion and verify no deletion event is sent |
 | Missed deletion · [decision 059](../backend/README.md#missed-deletion-event) | Take Priya offline and add a line. Delete the document as owner. Reconnect and verify the generic message, a copyable draft with the line and no upload. Repeat with the last grant revoked. Verify a network timeout or session expiry alone never triggers the unavailable message |
@@ -81,7 +81,7 @@ Use separate browser contexts for Dinesh (owner), Priya (collaborator) and Rahul
 
 ## Working agreement
 
-Discuss the smallest useful feature and its failure cases, agree on the design, implement that feature, test locally, inspect CI, deploy privately when authorized and repeat the relevant smoke checks. Record evidence in the [work log](../log/README.md). The sprint order has yet to be agreed.
+Run the [verification steps](../../TESTING.md) locally, inspect CI and check the public demo after an authorized release. Record changes and remaining risks in the [work log](../log/README.md).
 
 ## Before submission
 

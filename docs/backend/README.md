@@ -20,7 +20,7 @@ Node.js 22, TypeScript, Express 5 and `pg` serve the API and built React assets 
 | POST /api/session | Accepts a display name. Returns the account spelling and sets a cookie, or 400 for invalid input and 409 for an active claim |
 | POST /api/sign-out | Releases the matching session and clears the cookie |
 
-POST, PATCH and DELETE requests require `X-Workspace: 1`. Missing it returns 403. API responses disable caching. The existing 2,048-byte HTTP body limit suits name entry. For [comments and replies](../database/README.md#comment-text), enforce 1–2,000 characters after trimming. The route needs a separate byte budget for multibyte text and the rest of the request. Exact request limits for comments, binary updates and initial sync remain open.
+POST, PATCH and DELETE requests require `X-Workspace: 1`. Missing it returns 403. API responses disable caching. Express limits thread requests to 64 KiB and other JSON requests to 2,048 bytes. [Comments and replies](../database/README.md#comment-text) allow 1–2,000 characters after trimming. Incoming editor WebSocket messages have a 4 MiB limit including the JSON envelope.
 
 ## One name, one session
 
@@ -31,7 +31,7 @@ POST, PATCH and DELETE requests require `X-Workspace: 1`. Missing it returns 403
 
 This exercise permits anyone to claim a signed-out name. Use only demo data. Authentication and online presence have different lifetimes. Old name-digest cookies are ignored. The [UUID account design](../database/README.md#1-users) keeps the same user ID when a user signs in again.
 
-## Target boundaries
+## Service boundaries
 
 | Area | Responsibility |
 | --- | --- |
@@ -42,7 +42,7 @@ This exercise permits anyone to claim a signed-out name. Use only demo data. Aut
 | WebSocket room | Track participants, colours, heartbeats, cursor updates and text sync for one document |
 | PostgreSQL | Persist identity, permissions, updates, checkpoints and discussions. Rebuild state after process loss |
 
-These are responsibilities within one service. Route names, payloads, module boundaries and WebSocket message formats remain open.
+These are responsibilities within one service. See [server/main.ts](../../server/main.ts) for route registration and [server/editor.ts](../../server/editor.ts) for socket messages.
 
 ## First dashboard load
 
@@ -62,7 +62,7 @@ For example, Dinesh sees Priya editing “Q1 Plan” in the first response. If R
 
 **Agreed · decision 069 · screen 2.** The implemented `GET /api/documents` returns the signed-in user's complete list in one response. There are no page, limit or cursor parameters. Count each owned or joined document once, even if several links grant access. Return the highest effective role and omit the document body. A signed-in user with no accessible documents gets `200 OK` with `{"documents":[]}`.
 
-With few documents per user, the browser can replace the whole list on refresh. Revisit pagination if the number of summaries or online participants makes responses slow or large.
+With few documents per user, the browser can replace the whole list on refresh. The browser paginates ten items per page. Revisit server-side pagination if the number of summaries or online participants makes responses slow or large.
 
 ### Dashboard ordering
 
@@ -162,7 +162,7 @@ Show the refreshed list so the owner can check for the document. A title alone c
 
 **Agreed · decision 056 · screen 2.** Only the owner may rename a document. The implemented `PATCH /api/documents/{id}` accepts a title. The server checks ownership, validates the [title](../database/README.md#2-documents) and saves it with the updated last edit time in one transaction. Confirm success only after commit.
 
-While the request is pending, keep the last confirmed title in the dashboard row and show “Saving…”. On success, display the returned title. On explicit rejection, keep the previous title and explain the error. A lost response leaves the result uncertain. Refresh the document list and match by ID to recover the saved title.
+While the request is pending, the inline rename controls are disabled. On success the server returns the saved title. On rejection React shows an error. A lost response triggers a refresh when online.
 
 ### Renames in other tabs
 
@@ -188,7 +188,7 @@ Network failures and expired sessions leave access uncertain. Preserve the local
 
 ## Sharing link roles
 
-**Decision 060 · screen 7.** The owner chooses Viewer, Commenter or Editor when creating a link through the proposed `POST /api/documents/{id}/share-links`. The role stays fixed. Owners can list and revoke links. There is no operation to change an issued link’s role.
+**Decision 060 · screen 7.** The owner chooses Viewer, Commenter or Editor when creating a link through `POST /api/documents/:id/links`. The role stays fixed. Owners can list and revoke links. There is no operation to change an issued link’s role.
 
 Priya and Rahul joined through a Viewer link. Dinesh sends Priya a fresh Editor link. Both remain Viewers until Priya joins through the new link. Then Priya can edit and Rahul remains a Viewer. Revoking the Editor link returns Priya to Viewer while the original grant remains active.
 
@@ -196,15 +196,15 @@ Editing the original link would change permissions for the whole group, includin
 
 ## A live connection
 
-1. Validate the browser origin, session and requested document. Decide the exact upgrade and error contract during protocol design. A long-lived socket must handle session expiry and sign-out.
+1. Validate the browser origin, session and requested document. The socket closes on expiry or sign-out.
 2. Join the in-memory room. Track multiple connections per person, assign one colour and announce the first connection. Reconstruct content from durable state. Live memory is disposable.
 3. Check the current database role for writes, including edits from previously authorized sockets. Use the [transaction rules](../sync/README.md#snapshots-and-compaction) and acknowledge only committed updates. Never let an editor change ownership or roles through Yjs.
 4. Forward cursor and presence changes only to authorized participants. Never persist these as content updates. When a tab closes, remove that connection. Announce departure when the user's last connection is gone.
 5. Clean up missed disconnects by heartbeat. The editor server pings connected peers every 500 ms and terminates a peer after 1,400 ms without a pong. A normal socket close updates the room immediately. Test false departures on slow or backgrounded clients. Browser background timers and default awareness expiry alone may miss the target.
 
-## Failure boundaries to decide
+## Failure boundaries
 
-Specify how a rollback affects an in-memory Y.Doc, how to invalidate stale sockets when a session changes, how to evict empty rooms and how to coordinate dashboard subscriptions with access changes. Plan for a restart between database commit and broadcast. Reconnection must repair missed messages. One process cannot push a change to sockets in another process without coordination. See [deployment limits](../infrastructure/README.md).
+[The editor](../../server/editor.ts) applies an update to the room after the database write succeeds. A restart between commit and broadcast can interrupt delivery. On reconnect, the editor rebuilds the room from stored state and exchanges missing updates. Live broadcasts do not span processes. See [deployment limits](../infrastructure/README.md).
 
 ## Sprint 5 discussions
 

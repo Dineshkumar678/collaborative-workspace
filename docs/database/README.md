@@ -1,12 +1,12 @@
 # PostgreSQL architecture
 
-Migration 004 adds document_updates with a BIGINT identity, document foreign key with cascading deletion, binary Yjs update and an index on (document_id, id). The application inserts each accepted update in the same statement that advances the document timestamp.
+See [local database setup and inspection](../../SETUP.md#2a-docker-compose) and the [relationship diagram](../../ARCHITECTURE.md#database).
 
 [Handbook](../README.md) · [Access examples](../access/README.md) · [Compaction and restore](../sync/README.md)
 
 ## What exists
 
-[001](../../migrations/001_create_users.sql) creates `users` and its unique name index. [002](../../migrations/002_create_documents.sql) creates `documents` with an owner reference and lookup index. Migration 003 creates share_links and document_access for dashboard access checks. Four business tables remain planned. The runner tracks versions in `schema_migrations`. Existing `workspace_users` rows are left untouched.
+The [six migrations](../../migrations) create eight application tables for users, documents, links, access grants, updates, threads, comments and versions. The runner records successful migrations in `schema_migrations`. The old `workspace_users` table, if present, stays untouched.
 
 ## Fresh schema
 
@@ -28,7 +28,7 @@ This approach assumes the SQL operations support transactions.
 
 **Decision 064.** Use [node-pg-migrate](https://salsita.github.io/node-pg-migrate/) to run schema migrations. Keep `pg` for application queries. The [runner](../../server/migrate.ts) is included in production dependencies.
 
-Keep locking enabled. For decision 062, explicitly use [`singleTransaction: false` in the API](https://salsita.github.io/node-pg-migrate/api) or [`--no-single-transaction` in the CLI](https://salsita.github.io/node-pg-migrate/cli). Keep each migration transactional. Confirm that a failed file rolls back along with its history entry using the [failure and retry check](../testing/README.md#proposed-checks-as-features-land).
+Keep locking enabled. For decision 062, explicitly use [`singleTransaction: false` in the API](https://salsita.github.io/node-pg-migrate/api) or [`--no-single-transaction` in the CLI](https://salsita.github.io/node-pg-migrate/cli). Keep each migration transactional. Confirm that a failed file rolls back along with its history entry using the [failure and retry check](../testing/README.md#extended-test-cases).
 
 ## Migration file format
 
@@ -130,15 +130,15 @@ Add a B-tree on `(document_id, id)` for document reads and ranges. Its leading c
 
 ## 6. document_versions
 
-**Design agreed.** Binary payload and timestamp names are working names.
+[Migration 006](../../migrations/006_document_versions.sql) defines the snapshot fields and consistency check.
 
-| Column | Planned rule |
+| Column | Rule |
 | --- | --- |
 | `id` | BIGINT identity primary key. Global internal identifier, no per-document counter |
 | `document_id` | UUID reference to the parent document. Remove history on document deletion |
 | `snapshot_data` | Required BYTEA with independently loadable, full Yjs state |
 | `created_at` | Required TIMESTAMPTZ for the history display |
-| `label` | Nonblank label for a manual save only |
+| `label` | Nonblank label of up to 120 characters for a manual save only |
 | `created_by` | Nullable UUID reference to users.id for the actor who saved or restored |
 | `restored_from_id` | Nullable BIGINT self-reference to the selected older version of this document |
 
@@ -186,9 +186,9 @@ The two-table design avoids special field rules for opening comments and replies
 
 ## 7. comment_threads
 
-**Design agreed.** The thread owns the document reference, selection anchors, original quote and resolution state.
+The thread owns the document reference, selection anchors, original quote and resolution state.
 
-| Column | Planned definition |
+| Column | Definition |
 | --- | --- |
 | `id` | BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
 | `document_id` | UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE |
@@ -220,7 +220,7 @@ The same document index helps PostgreSQL find dependent threads during [cascadin
 
 **Agreed · decision 043.** PostgreSQL generates the thread ID. Each opening comment and reply references its thread.
 
-| Column | Planned definition |
+| Column | Definition |
 | --- | --- |
 | `comment_threads.id` | BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
 | `comments.thread_id` | BIGINT NOT NULL REFERENCES comment_threads(id) ON DELETE CASCADE |
@@ -265,9 +265,9 @@ Priya opens a thread and Rahul replies. Priya remains the starter regardless of 
 
 ## 8. comments
 
-**Design agreed.** Each row stores one message, including the opening comment. The [thread foreign key](#discussion-cleanup) carries document deletion through to all its messages.
+Each row stores one message, including the opening comment. The [thread foreign key](#discussion-cleanup) carries document deletion through to all its messages.
 
-| Column | Planned definition |
+| Column | Definition |
 | --- | --- |
 | `id` | BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
 | `thread_id` | BIGINT NOT NULL REFERENCES comment_threads(id) ON DELETE CASCADE |
@@ -301,7 +301,7 @@ The composite index is wider than an index on the thread alone. Use explicit `OR
 
 Show feedback in the composer, validate again on the server and enforce the range with a PostgreSQL CHECK. Use consistent whitespace and character counting rules across all three layers. Test tabs, newlines and multibyte characters explicitly. The limit applies to the message itself. The original selection quote is a separate field.
 
-The [existing HTTP body limit](../backend/README.md#implemented-service) covers the complete request in bytes. Allow room for multibyte text, the quote, anchors and JSON overhead when deciding the comment route limit.
+The [existing HTTP body limit](../backend/README.md#implemented-service) covers the complete request in bytes. The 64 KiB discussion limit includes the quote, anchors and JSON overhead.
 
 ### Reply display order
 
@@ -311,7 +311,7 @@ Assigned IDs determine the display order. Concurrent replies can commit or arriv
 
 ### Comment authorship
 
-**Agreed · decision 042.** Every opening comment and reply has `author_id UUID NOT NULL REFERENCES users(id)` in the target schema. The backend assigns the authenticated user’s ID. Client-supplied identity fields cannot select another author.
+**Agreed · decision 042.** Every opening comment and reply has `author_id UUID NOT NULL REFERENCES users(id)` in the schema. The backend assigns the authenticated user’s ID. Client-supplied identity fields cannot select another author.
 
 Join `comments.author_id` to `users.id` to display `users.display_name`. Omit `author_name`. This avoids duplicated names and shows the current account spelling on every message. If renaming becomes available later, older messages will show the new name. The [thread starter check](#thread-starter) compares user IDs.
 

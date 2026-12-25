@@ -1,6 +1,6 @@
 # Decision log
 
-[Handbook](../README.md) · [Work log and open questions](../log/README.md)
+[Handbook](../README.md) · [Work log](../log/README.md)
 
 Entries summarize the conclusions of the design discussions. The numbers are references for these notes. The [work log](../log/README.md) separates those conclusions from delivered code.
 
@@ -10,9 +10,9 @@ Entries summarize the conclusions of the design discussions. The numbers are ref
 | --- | --- | --- |
 | 001 | Superseded proposal · Vue and Firestore | Relational grants, transaction needs and the preferred stack led to 002 |
 | 002 | React, Vite, TypeScript, Node.js, Express and PostgreSQL 16 (framework updated in 068) | One language across the stack and one origin for UI and API. Managed SQL has an ongoing cost |
-| 003 | Keep private Cloud Run and Cloud SQL, with Docker Compose locally | Existing infrastructure saves migration time. A self-managed VM adds operational duties |
+| 003 | Keep Cloud Run and Cloud SQL, with Docker Compose locally. The demo now has public ingress | Existing infrastructure saves migration time. A self-managed VM adds operational duties |
 | 004 | Max one instance, 60-minute timeout, reactive reconnect | Minimize coordination for the demo. Handle lost sockets and acknowledge possible rollout overlap |
-| 005 | Work in small increments, with CI and private deployment checks | Agree on a feature and understand its trade-offs before implementation. Verify it before proceeding |
+| 005 | Work in small increments, with CI and separate release checks | Agree on a feature and understand its trade-offs before implementation. Verify it before proceeding |
 
 See [infrastructure](../infrastructure/README.md) and the [test plan](../testing/README.md).
 
@@ -21,7 +21,7 @@ See [infrastructure](../infrastructure/README.md) and the [test plan](../testing
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
 | 006 | Plain Markdown in CodeMirror 6 | The guide needs collaborative text and Markdown export. Rich formatting would add another content model |
-| 007 | Yjs shared text with binary WebSocket updates | Stable identities and deterministic merging support concurrent offline edits. Meaningful wording conflicts can remain |
+| 007 | Yjs shared text with binary updates encoded as base64 in WebSocket messages | Stable identities and deterministic merging support concurrent offline edits. Meaningful wording conflicts can remain |
 | 008 | Per-user, per-document IndexedDB persistence | Offline work survives a disconnect locally. It reaches other devices after sync |
 | 009 | Keep cursors and presence in memory | Avoid durable writes for transient events. Heartbeats and explicit disconnect handling are needed |
 | 010 | Throttle cursor updates and use relative positions | Deliver regular movement while limiting traffic. Pure debouncing can hide continuous motion |
@@ -139,7 +139,7 @@ See [sync and restore](../sync/README.md). If a choice changes, record what repl
 
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
-| 069 | [Return all accessible document summaries in one response](../backend/README.md#dashboard-list-size) without pagination | We expect few documents per user. A single list simplifies loading and refreshing. Response size grows with the number of documents and online participants |
+| 069 | [Return all accessible document summaries in one response](../backend/README.md#dashboard-list-size) without server-side pagination. React displays ten documents per page | We expect few documents per user. A single list simplifies loading and refreshing. Response size grows with the number of documents and online participants |
 | 070 | [Sort dashboard summaries by most recent update](../backend/README.md#dashboard-ordering) using `updated_at DESC, id DESC` | Reuse the stored timestamp to help people resume recent work. A collaborator’s edit counts too. The document ID breaks ties consistently |
 | 071 | [Keep dashboard rows in place during editing](../backend/README.md#dashboard-stability-during-editing) until the next successful list refresh | Prevent rows moving under the pointer and avoid WebSocket events for every edit. The displayed last edit time can lag until refresh. Presence stays live |
 | 072 | [Send the last edit time in UTC](../backend/README.md#last-edit-timestamp) and [format it in React](../frontend/README.md#relative-edit-times) | Relative labels can advance without API calls or row movement. The browser still needs a list refresh to learn about later edits |

@@ -1,4 +1,4 @@
-# Work log and resume point
+# Work log
 
 [Handbook](../README.md) · [Decision log](../decisions/README.md) · [Verification](../testing/README.md)
 
@@ -67,25 +67,9 @@
 
 Implemented the four steps in the [Sprint 2 plan](#sprint-2-implementation-plan). Creation returns 201 with JSON containing the new ID and title. The owner can open the details view, rename a document and confirm deletion. WebSocket messages refresh other authorized dashboard tabs. Editor content and presence belong to the upcoming editor work.
 
-## Progress by evidence
+## Release status
 
-- **Built** · Express 5, automatic startup migrations, UUIDv7 sessions, users and documents tables, React sign-in and return, active-name conflict, sign-out, session persistence, health endpoint, local stack and CI workflow.
-- **Designed** · All [eight tables](../database/README.md#target-relationships), personal undo, live presence, cursor throttling, offline merge, recovery drafts, compaction and restore semantics.
-- **Partially designed** · Reliable snapshot timing, comment anchor edge cases, API contracts and recovery details.
-- **Still to build** · Sharing flows, editor, synchronization, discussions, history, offline experience, export, viewer enforcement and associated tests. Sign-in opens the document list.
-
-### Remaining work
-
-At decision 074, screen 1 has a working session flow. Screen 2 includes document listing, creation, rename and confirmed deletion. The rest of screen 2, screens 3–10 and all five core assignment features still need implementation. Several states share one editor. These are proposed work groups with checks from the [screen checklist](../requirements/README.md).
-
-| Work | Screens | How to verify |
-| --- | --- | --- |
-| Verify dashboard permissions as sharing lands | 1–2 | Create a private document, sign back in, rename it and delete it. A second user cannot list or open it |
-| Add sharing and server permission checks | 7, 8, 10 | Preview and join links. Reject unauthorized writes. Recheck revocation with an open editor once live editing works |
-| Connect CodeMirror, Yjs, WebSockets and PostgreSQL | 2, 3, 5 | Verify concurrent edits, reload, presence, cursors, local undo and Markdown export in two browsers |
-| Add discussions and history | 4, 6 | Move a comment with its text, reply and resolve. Preview and restore automatic and manual versions in both browsers |
-| Handle offline work | 9 | Show pending edits, merge after reconnect and preserve a local draft if access is lost |
-| Verify and deliver | All | Run integration checks and CI. Test a clean Docker setup. Document sync, conflicts, offline handling and AI usage. Verify reviewer access if providing a live demo |
+The seven feature sprints are implemented. The [reviewer guide](../../TESTING.md) covers all five assignment areas. The following Sprint 2 plan and verification notes are historical.
 
 ## Sprint 2 implementation plan
 
@@ -94,35 +78,13 @@ At decision 074, screen 1 has a working session flow. Screen 2 includes document
 3. Delete a document. Require confirmation, check owner permission and verify cascading grant cleanup.
 4. Refresh open dashboards when metadata changes. Check another tab, lost connections and access isolation.
 
-After the dashboard, continue through the [feature plan](#remaining-work) one feature at a time. Verify each change locally and record any pending CI and deployment checks.
-
-## Next discussion
-
-**Sharing and roles.** The next feature is issuing a fixed-role sharing link from a private document. Verify the owner check and the one-time return of the raw URL before moving to the join flow.
-
 ### Local verification
 
-The dashboard management build passed three session and request tests, eight Chrome scenarios, the API smoke check and the PostgreSQL integration suite in a disposable Compose stack. Tests covered creation with duplicate titles, a lost POST response, another account’s denied rename, cancelling and confirming deletion, grant cleanup and live updates in a second tab. The reconnect scenario simulated a dropped socket. Desktop and 375-pixel mobile layouts were inspected. CI and deployment remain pending.
+The dashboard management build passed three session and request tests, eight Chrome scenarios, the API smoke check and the PostgreSQL integration suite in a disposable Compose stack. Tests covered creation with duplicate titles, a lost POST response, another account’s denied rename, cancelling and confirming deletion, grant cleanup and live updates in a second tab. The reconnect scenario simulated a dropped socket. Desktop and 375-pixel mobile layouts were inspected.
 
 The dashboard build, session checks, PostgreSQL grant and revocation checks, API smoke test and both Chrome scenarios passed against an isolated local Compose project. The browser failure scenario uses controlled API responses.
 
-The TypeScript build, three automated session checks, Docker image, migration integration checks, API smoke test and two-browser Chrome scenario passed locally. The migration test intentionally fails a SQL statement. PostgreSQL rejects an unlock query in that aborted transaction, then the runner closes the connection and releases the lock. The retry verified that the failed file left no table or history row and the next file waited. Remote CI and GCP deployment have not run for these changes.
-
-## Questions to carry forward
-
-| Area | Still to decide or demonstrate |
-| --- | --- |
-| Discussion threads | Selection boundaries, orphan detection on replacement and interaction with restore |
-| Messages | Request size for multibyte messages |
-| History | Manual save permissions, continuous-edit threshold, timer recovery and serialization of restores against in-flight writes |
-| Sessions | Expiry while a socket is open, browser storage isolation on shared devices |
-| HTTP and WebSocket | Routes, event schemas, origin checks, limits, authenticated joins, retries, durable acknowledgements and pending counts |
-| Frontend | Component boundaries, navigation, local draft recovery, error states and exact undo grouping |
-| Delivery | Agree on feature order, tests, CI and private demo access. Confirm any revised due date before relying on it |
-
-## Keeping a useful record
-
-For a future entry, capture the date, decision or change, alternative considered, reason, affected guide screen, commit or files, checks and outstanding risks. Record a failed test or pending deployment explicitly. Keep credentials, live share URLs and private correspondence out of the log.
+The TypeScript build, three automated session checks, Docker image, migration integration checks, API smoke test and two-browser Chrome scenario passed locally. The migration test intentionally fails a SQL statement. PostgreSQL rejects an unlock query in that aborted transaction, then the runner closes the connection and releases the lock. The retry verified that the failed file left no table or history row and the next file waited.
 
 ## Sprints 3 and 4 · Sharing and live editing
 
@@ -142,7 +104,7 @@ Implemented offline text editing across browser restarts. Added transactional pe
 
 ## Screen guide acceptance checks
 
-Added participant avatars, selection-triggered comment composition and the offline banner. Local two-browser checks measured 13–16 ms for typing, 12 ms for joining, 6 ms for normal departure and 1,466 ms after the last pong. The release suite also checks commenter and viewer controls.
+Added participant avatars, the initial selection-triggered composer (later replaced by an explicit comment button) and the offline banner. Local two-browser checks measured 13–16 ms for typing, 12 ms for joining, 6 ms for normal departure and 1,466 ms after the last pong. The release suite also checks commenter and viewer controls.
 
 ## Screen 1 · Sign-in review
 
@@ -197,3 +159,9 @@ Selecting a passage reveals a comment button while preserving ordinary copying. 
 - Added responsive document cards, saved text previews and a remembered Grid/List switch. Kept the existing last-edited timestamp and owner-only actions.
 
 - Standardized text and controls on self-hosted DM Sans, added the Folio mark and wordmark, and checked the offline asset cache.
+
+## Reviewer setup verification
+
+Commit `68c1135` shipped the document grid, shared theme, logo and offline fonts to the public demo. A fresh GitHub clone of that commit passed the build, three Node tests, migrations, smoke and collaboration checks, 21 Chrome tests, four offline restart scenarios and the screen guide checks. The local run used standalone Compose v2 with the classic builder because Buildx was absent. A stop and restart retained the sample document and six migration records.
+
+The host Node.js server also passed the health and session smoke checks using a separate PostgreSQL 16 container and a dedicated database owner. Native installation of the PostgreSQL server was not exercised.
