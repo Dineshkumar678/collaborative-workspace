@@ -90,3 +90,13 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
   .editing-tools button { padding:6px 3px }
   .editing-tools:not(:has(.share-action)) { display:flex }
 }
+.editing-title { display:flex; align-items:center; gap:5px; flex-basis:125px }
+.editing-title .editor-home,.editing-title .popup-trigger { display:grid; place-items:center; flex:none; width:32px; height:36px; background:transparent; padding:0; color:#455572 }
+.editing-title .editor-home:hover,.editing-title .popup-trigger:hover { background:#edf2ff; color:#2856d6 }
+.editing-title .rename-title { padding:3px; font:inherit; letter-spacing:inherit; background:none; text-align:left; color:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:5px }
+.editing-title .rename-title:hover { background:#f0f4fc }
+.editing-title:has(.rename) { flex-basis:220px }
+@media(max-width:800px){
+  .editing-title { flex-basis:95px; gap:2px }
+  .editing-title .editor-home,.editing-title .popup-trigger { width:26px }
+}

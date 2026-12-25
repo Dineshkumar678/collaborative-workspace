@@ -7,6 +7,7 @@ import './dashboard.css'
 import './editor.css'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
+const pageSize=10
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 
 function lastEdit(value: string, now: number) {
@@ -49,6 +50,8 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   const [now, setNow] = useState(Date.now)
   const [selected, setSelected] = useState<string | undefined>(initial)
   const [renaming, setRenaming] = useState<string>()
+  const [query,setQuery]=useState('')
+  const [page,setPage]=useState(1)
   const [draft, setDraft] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
@@ -151,23 +154,30 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     }
   }
 
+  function beginRename(doc:DocumentSummary){
+    setDraft(doc.title)
+    setRenaming(doc.id)
+    setMessage('')
+  }
+  function home(){
+    setRenaming(undefined)
+    setSelected(undefined)
+  }
   function controls(doc: DocumentSummary) {
     if (doc.role !== 'owner') return null
-    if (renaming === doc.id) return <form className="actions rename" onSubmit={event => {
+    if (renaming === doc.id) return <form className="rename" onSubmit={event => {
       event.preventDefault()
       void save('PATCH', doc.id)
     }}>
-      <input aria-label="Document title" autoFocus value={draft} disabled={saving}
+      <input aria-label="Document title" autoFocus
+        onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setRenaming(undefined);setMessage('')}}} value={draft} disabled={saving}
         onFocus={event => event.currentTarget.select()} onChange={event => setDraft(event.target.value)} />
-      <button disabled={saving || !draft.trim() || [...draft.trim()].length > 255}>{saving ? 'Saving…' : 'Save'}</button>
-      <button type="button" className="quiet" disabled={saving} onClick={() => setRenaming(undefined)}>Cancel</button>
+      <button aria-label="Save" title="Save (Enter)" disabled={saving || !draft.trim() || [...draft.trim()].length > 255}>✓</button>
+      <button type="button" aria-label="Cancel" title="Cancel (Escape)" className="quiet" disabled={saving}
+        onClick={() => {setRenaming(undefined);setMessage('')}}>×</button>
     </form>
     return <div className="actions">
-      <button className="quiet" disabled={saving || !!renaming} onClick={() => {
-        setDraft(doc.title)
-        setRenaming(doc.id)
-        setMessage('')
-      }}>Rename</button>
+      <button className="quiet" disabled={saving || !!renaming} onClick={()=>beginRename(doc)}>Rename</button>
       <button className="danger" disabled={saving || !!renaming} onClick={() => {
         if (window.confirm('Permanently delete “' + doc.title + '” for everyone? This cannot be undone.'))
           void save('DELETE', doc.id)
@@ -176,6 +186,16 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   }
 
   const current = rows?.find(doc => doc.id === selected)
+  const filter=query.trim().toLowerCase()
+  const matches=(rows ?? []).filter(doc=>doc.title.toLowerCase().includes(filter))
+  const pages=Math.max(1,Math.ceil(matches.length/pageSize))
+  const activePage=Math.min(page,pages)
+  const offset=(activePage-1)*pageSize
+  const visible=matches.slice(offset,offset+pageSize)
+  useEffect(()=>{
+    if(rows)setPage(previous=>Math.min(previous,pages))
+    if(!selected && renaming && !visible.some(doc=>doc.id===renaming))setRenaming(undefined)
+  },[rows,pages,selected,renaming,activePage,filter])
   const feedback = <>
     {localDrafts.map(d=><details key={d.key}><summary>Local recovery draft</summary><textarea aria-label="Recovered text" readOnly value={d.text}/></details>)}
     {message && <p role="alert">{message}</p>}
@@ -184,12 +204,20 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   </>
   if (current) return <Suspense fallback={<p>Opening editor…</p>}>
     <Editor key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
-      titleControl={current.role==='owner' ?
-        <Popup label="Document actions" icon={current.title}>{!renaming && controls(current)}</Popup> :
-        <strong title={current.title}>{current.title}</strong>}
+      titleControl={<>
+        <button className="editor-home" aria-label="Home" title="Home" disabled={saving} onClick={home}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>
+          </svg>
+        </button>
+        {current.role!=='owner' ? <strong>{current.title}</strong> : renaming===current.id ? controls(current) : <>
+          <button className="rename-title" title="Rename document" disabled={saving} onClick={()=>beginRename(current)}>{current.title}</button>
+          <Popup label="Document actions" icon="⋯">{controls(current)}</Popup>
+        </>}
+      </>}
       sidebar={<>
         <button aria-label="All documents" className="all-documents" disabled={saving}
-          onClick={()=>{setRenaming(undefined);setSelected(undefined)}}>Documents</button>
+          onClick={home}>Documents</button>
         {rows?.map(doc=><button key={doc.id} title={doc.title} aria-current={doc.id===current.id?'page':undefined}
           disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>)}
         <button className="create-document" disabled={saving || busy || !!renaming} onClick={()=>save('POST')}>+ New document</button>
@@ -197,7 +225,6 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       feedback={<>
         {feedback}
         {failed && <button className="quiet" onClick={load}>Try again</button>}
-        {renaming===current.id && controls(current)}
       </>}/>
   </Suspense>
 
@@ -219,16 +246,24 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
     {!!rows?.length && <>
-      <div className="library-grid column-labels" aria-hidden="true">
-        <span>Title</span><span>Owner</span><span>Last edited</span><span>Your role</span><span>Online</span>
+      <div className="library-search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+        </svg>
+        <input type="search" aria-label="Search documents" placeholder="Search documents" value={query}
+          onChange={event=>{setQuery(event.target.value);setPage(1)}}/>
       </div>
-      <ul className="library-list" aria-label="Documents">{rows.map(doc => {
+      {!matches.length && <p role="status">No matching documents. Try another title.</p>}
+      {!!matches.length && <div className="library-grid column-labels" aria-hidden="true">
+        <span>Title</span><span>Owner</span><span>Last edited</span><span>Your role</span><span>Online</span>
+      </div>}
+      <ul className="library-list" aria-label="Documents">{visible.map(doc => {
         const owner=doc.role==='owner'?'You':doc.owner.displayName
         const open=()=>{setRenaming(undefined);setSelected(doc.id)}
         const age=lastEdit(doc.updatedAt,now)
         return <li key={doc.id}>
           <div className="library-grid document-row">
-            <button className="document-title" title={doc.title} disabled={saving} onClick={open}>{doc.title}</button>
+            {renaming===doc.id ? controls(doc) : <button className="document-title" title={doc.title} disabled={saving} onClick={open}>{doc.title}</button>}
             <span className="owner-name" title={doc.owner.displayName}><span className="mobile-label">Owner </span>{owner}</span>
             <time dateTime={doc.updatedAt} title={new Date(doc.updatedAt).toLocaleString()}>
               <span className="mobile-label">Last edited </span>{age==='yesterday'?'Yesterday':age}
@@ -247,9 +282,13 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
               </Popup>}
             </div>
           </div>
-          {renaming===doc.id && controls(doc)}
         </li>
       })}</ul>
+      {pages>1 && <nav className="pagination" aria-label="Document pages">
+        <button disabled={activePage===1 || saving} onClick={()=>setPage(activePage-1)}>Previous</button>
+        <span aria-live="polite">Page {activePage} of {pages}</span>
+        <button disabled={activePage===pages || saving} onClick={()=>setPage(activePage+1)}>Next</button>
+      </nav>}
     </>}
     </div>
   </div>

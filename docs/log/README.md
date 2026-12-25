@@ -163,3 +163,7 @@ The badge shows Syncing immediately and returns to Saved after 600 ms without an
 ## Screen 4 · Comments
 
 Matched page 5 with a yellow selection, inline composer, threaded replies, resolve controls and an orphaned state. Kept existing server roles and Yjs anchors. Added browser checks for long quotes, names and messages at six widths from 320 to 1280 px.
+
+## Dashboard and editor navigation
+
+Added inline rename, title search, pagination and an editor Home button. Tested navigation with eleven documents at phone width, including cancelled and saved title edits.

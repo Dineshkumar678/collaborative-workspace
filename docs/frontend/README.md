@@ -119,3 +119,9 @@ The sidebar becomes a drawer at 800 px and below. Long titles shorten in navigat
 A CodeMirror mark highlights the selection. A block widget after the selected paragraph hosts the React comment form without inserting its contents into Yjs. Mouse selection finishes before opening the sidebar so the line wrapping stays stable during a drag. The thread list stacks below the editor at 800 px and narrower. Each panel scrolls independently.
 
 The quoted passage links back to its current Yjs range. Orphaned threads show the deleted quote and retain their reply and resolve actions. Resolved threads remain readable and leave the open count.
+
+## Finding and renaming documents
+
+Dashboard filters the existing list by case-insensitive title before slicing it into pages of ten. A search starts at page one. When access or deletion changes the page count, navigation stays within the remaining pages. Home returns to the dashboard with the existing search and page. The editor sidebar still offers every accessible document.
+
+Owners can choose Rename from the row menu or click the editor toolbar title. The same inline input replaces the title in either location. Enter submits the existing PATCH request and Escape cancels it.

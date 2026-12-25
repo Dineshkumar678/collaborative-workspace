@@ -472,3 +472,56 @@ test('comment layout keeps long passages and replies inside the editor and threa
     await page.request.delete(base+'/api/session',{headers})
   }
 })
+
+test('search, pagination, in-place renaming and editor Home',async({page})=>{
+  test.setTimeout(60000)
+  const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const headers={'X-Workspace':'1'}
+  const paths:string[]=[]
+  await page.goto(base)
+  await page.request.post(base+'/api/session',{headers,data:{displayName:'Nav-'+randomUUID()}})
+  try{
+    for(let i=0;i<11;i++){
+      const created=await page.request.post(base+'/api/documents',{headers})
+      expect(created.status()).toBe(201)
+      paths.push(base+'/api/documents/'+(await created.json()).id)
+      if(i===0)await page.request.patch(paths[0],{headers,data:{title:'Target document'}})
+    }
+    await page.reload()
+    const button=(name:string)=>page.getByRole('button',{name,exact:true})
+    const search=page.getByRole('searchbox',{name:'Search documents'})
+    await expect(page.locator('.document-row')).toHaveCount(10)
+    await page.setViewportSize({width:320,height:700})
+    await button('Next').click()
+    await expect(page.getByText('Page 2 of 2')).toBeVisible()
+    await button('Target document').click()
+    await button('Home').click()
+    await expect(page.getByText('Page 2 of 2')).toBeVisible()
+    await button('Previous').click()
+    await search.fill(' missing ')
+    await expect(page.getByText(/No matching documents/)).toBeVisible()
+    await search.fill(' TARGET ')
+    await expect(page.locator('.document-row')).toHaveCount(1)
+    await button('Actions for Target document').click()
+    await button('Rename').click()
+    const title=page.getByLabel('Document title')
+    await expect(page.locator('.document-row input')).toBeFocused()
+    await title.fill('Cancel this')
+    await title.press('Escape')
+    await button('Target document').click()
+    await page.locator('.rename-title').click()
+    await expect(page.locator('.editing-title input')).toBeFocused()
+    await title.fill('Target renamed')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await title.press('Enter')
+    await expect(page.getByRole('heading',{name:'Target renamed'})).toBeVisible()
+    await button('Home').click()
+    await expect(search).toHaveValue(' TARGET ')
+    await expect(button('Target renamed')).toBeVisible()
+    await search.clear()
+    await expect(page.locator('.document-row')).toHaveCount(10)
+  }finally{
+    for(const path of paths)await page.request.delete(path,{headers})
+    await page.request.delete(base+'/api/session',{headers})
+  }
+})
