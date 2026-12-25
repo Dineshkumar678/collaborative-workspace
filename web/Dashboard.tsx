@@ -218,9 +218,11 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       sidebar={<>
         <button aria-label="All documents" className="all-documents" disabled={saving}
           onClick={home}>Documents</button>
-        {rows?.map(doc=><button key={doc.id} title={doc.title} aria-current={doc.id===current.id?'page':undefined}
-          disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>)}
         <button className="create-document" disabled={saving || busy || !!renaming} onClick={()=>save('POST')}>+ New document</button>
+        <div className="sidebar-documents">
+          {rows?.map(doc=><button key={doc.id} title={doc.title} aria-current={doc.id===current.id?'page':undefined}
+            disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>)}
+        </div>
       </>}
       feedback={<>
         {feedback}

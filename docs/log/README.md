@@ -167,3 +167,5 @@ Matched page 5 with a yellow selection, inline composer, threaded replies, resol
 ## Dashboard and editor navigation
 
 Added inline rename, title search, pagination and an editor Home button. Tested navigation with eleven documents at phone width, including cancelled and saved title edits.
+
+The editor sidebar keeps Documents and + New document above a separately scrolling document list. The same controls stay in place in the mobile drawer.

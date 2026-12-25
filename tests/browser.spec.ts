@@ -495,6 +495,21 @@ test('search, pagination, in-place renaming and editor Home',async({page})=>{
     await button('Next').click()
     await expect(page.getByText('Page 2 of 2')).toBeVisible()
     await button('Target document').click()
+    for(const width of [960,320]){
+      await page.setViewportSize({width,height:480})
+      if(width===320)await button('Show documents').click()
+      const create=button('+ New document')
+      await expect(create).toBeInViewport()
+      const top=(await create.boundingBox())!.y
+      const scroll=await page.locator('.sidebar-documents').evaluate(list=>{
+        list.scrollTop=list.scrollHeight
+        return list.scrollTop
+      })
+      expect(scroll).toBeGreaterThan(0)
+      await expect(create).toBeInViewport()
+      expect((await create.boundingBox())!.y).toBe(top)
+    }
+    await page.setViewportSize({width:320,height:700})
     await button('Home').click()
     await expect(page.getByText('Page 2 of 2')).toBeVisible()
     await button('Previous').click()

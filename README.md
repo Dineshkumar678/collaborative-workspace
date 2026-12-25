@@ -30,7 +30,7 @@ Open a document, choose **Share**, select a role and create a link. Open it in a
 
 ### Editor and presence
 
-Choose the **Home** icon to return to your dashboard search and page. Select another document in the sidebar or open ☰ on a phone. Colored initials match the named cursors. The footer lists everyone online and shows when the document was last saved. Check the save indicator before closing a tab. Use **Comments**, **History** or **Share** to open a panel and Escape to close it. Only owners can share.
+Choose the **Home** icon to return to your dashboard search and page. Select another document in the sidebar or open ☰ on a phone. **+ New document** stays at the top while you scroll the list. Colored initials match the named cursors. The footer lists everyone online and shows when the document was last saved. Check the save indicator before closing a tab. Use **Comments**, **History** or **Share** to open a panel and Escape to close it. Only owners can share.
 
 ## Verify
 
