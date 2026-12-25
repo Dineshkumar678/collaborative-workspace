@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
+import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
 import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as enc from 'lib0/encoding'
@@ -17,9 +18,11 @@ interface Presence {client:number,name:string,color:string,cursor:unknown}
 
 export function Editor({id,title,name}:{id:string,title:string,name:string}) {
   const host = useRef<HTMLDivElement>(null)
-  const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string} | undefined>(undefined)
+  const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
   const [status,setStatus] = useState('Connecting…')
   const [role,setRole] = useState('')
+  const [discussionRevision,refreshDiscussions]=useState(0)
+  const [,refreshAnchors]=useState(0)
   const [names,setNames] = useState<string[]>([])
   useEffect(()=>{
     const doc = new Y.Doc()
@@ -32,7 +35,22 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
       permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
       EditorView.contentAttributes.of({'aria-label':'Document content'})
     ]})
-    actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString()}
+    actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString(),
+      selection:()=>{
+        const {from,to}=view.state.selection.main
+        if(from===to)return null
+        const anchor=(index:number,assoc:number)=>encode(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text,index,assoc)))
+        return {start:anchor(from,0),end:anchor(to,-1),quote:text.toString().slice(from,to)}
+      },
+      locate:(t,jump)=>{
+        const index=(s:string)=>Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(decode(s)),doc)
+        const from=index(t.start),to=index(t.end)
+        if(from?.type!==text || to?.type!==text || from.index>=to.index)return false
+        if(jump){view.dispatch({selection:{anchor:from.index,head:to.index},scrollIntoView:true});view.focus()}
+        return true
+      }
+    }
+    text.observe(()=>refreshAnchors(v=>v+1))
     let ws: WebSocket, ready=false, stopped=false, writable=false, dirty=false, seq=0, clock=0
     let retry:number, cursorTimer:number|undefined
     const remote = Symbol('remote')
@@ -70,6 +88,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         const m=JSON.parse(e.data)
         if (m.type==='sync') {
           Y.applyUpdate(doc,decode(m.update),remote)
+          refreshDiscussions(v=>v+1)
           access(m.role); ready=true
           if (dirty && writable) emit(Y.encodeStateAsUpdate(doc,decode(m.vector)))
           else if (!dirty) setStatus('Saved')
@@ -77,6 +96,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         else if (m.type==='ack' && m.seq===seq) {
           dirty=false; sessionStorage.removeItem(recoveryKey); setStatus('Saved')
         } else if (m.type==='role' || m.type==='denied') access(m.role || 'viewer')
+        else if (m.type==='discussions') refreshDiscussions(v=>v+1)
         else if (m.type==='presence') {
           const peers:Presence[]=m.peers
           setNames([...new Set(peers.map(p=>p.name))])
@@ -113,5 +133,6 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
         const a=document.createElement('a');a.href=url;a.download=title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
       }}>Export Markdown</button></div>
+    {role && <Discussions id={id} role={role} revision={discussionRevision} selection={()=>actions.current?.selection() ?? null} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>}
   </section>
 }

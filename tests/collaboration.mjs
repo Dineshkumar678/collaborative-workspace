@@ -74,8 +74,26 @@ try {
   }
   assert.equal(mine.getText('body').toString(),theirs.getText('body').toString())
   assert.equal(mine.getText('body').length,2)
+  const threads='documents/'+id+'/threads'
+  const anchor=(n,assoc)=>Buffer.from(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(mine.getText('body'),n,assoc))).toString('base64')
+  const selection={start:anchor(0,0),end:anchor(2,-1),quote:mine.getText('body').toString(),body:'Opening message'}
+  const commenter=await login()
+  const invited=await (await api(path,'POST',owner,{role:'commenter'})).json()
+  assert.equal((await api('invitations/join','POST',commenter,{token:invited.token})).status,200)
+  const discussion=await api(threads,'POST',commenter,selection)
+  assert.equal(discussion.status,201)
+  const thread=(await discussion.json()).id
+  await a.next('discussions')
+  assert.equal((await api(threads+'/'+thread+'/replies','POST',owner,{body:'  Confirmed  '})).status,201)
+  const rows=await (await api(threads,'GET',guest)).json()
+  assert.deepEqual(rows[0].messages.map(m=>m.body),['Opening message','Confirmed'])
+  const other=await (await api(threads,'POST',owner,selection)).json()
+  assert.equal((await api(threads+'/'+other.id+'/resolve','POST',commenter,{})).status,403)
+  assert.equal((await api(threads+'/'+thread+'/resolve','POST',commenter,{})).status,200)
+  assert.equal((await api(threads+'/'+thread+'/replies','POST',owner,{body:'Closed'})).status,409)
   assert.equal((await api(path+'/'+links[1],'DELETE',owner)).status,204)
   assert.equal((await b.next('role')).role,'viewer')
+  assert.equal((await api(threads,'POST',guest,selection)).status,403)
   theirs.getText('body').insert(0,'forbidden')
   b.send({type:'update',seq:2,update:Buffer.from(Y.encodeStateAsUpdate(theirs)).toString('base64')})
   assert.equal((await b.next('denied')).role,'viewer')

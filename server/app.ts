@@ -37,7 +37,10 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
       return res.status(403).json({ error: 'Use the workspace to submit this request.' })
     }
     next()
-  }, cookieParser(), express.json({ limit: 2048 }))
+  }, cookieParser(), (req,res,next) => {
+    const discussion = /^\/documents\/[^/]+\/threads(?:\/|$)/.test(req.path)
+    return express.json({ limit: discussion ? '64kb' : 2048 })(req,res,next)
+  })
 
   if (links) app.use('/api',links)
   app.get('/api/documents', async (req, res) => {

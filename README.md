@@ -65,3 +65,7 @@ gcloud run services proxy folio --project=folio-collab-dk-1223 --region=asia-sou
 ```
 
 In a second terminal run `BASE_URL=http://localhost:8081 node tests/smoke.mjs`. The smoke test creates a throwaway account, exercises the duplicate claim and signs out. The health endpoint is `/api/health`. A direct anonymous request to the service should be denied. The live site requires Cloud Run invocation rights in addition to the demo's own sign-in.
+
+## Sprint 5 discussions
+
+Select a passage in the editor and choose **Comment on selection**. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. **Show passage** follows the surviving text. If the passage disappears, its original quote and messages remain visible.

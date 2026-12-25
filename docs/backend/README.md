@@ -205,3 +205,7 @@ Editing the original link would change permissions for the whole group, includin
 ## Failure boundaries to decide
 
 Specify how a rollback affects an in-memory Y.Doc, how to invalidate stale sockets when a session changes, how to evict empty rooms and how to coordinate dashboard subscriptions with access changes. Plan for a restart between database commit and broadcast. Reconnection must repair missed messages. One process cannot push a change to sockets in another process without coordination. See [deployment limits](../infrastructure/README.md).
+
+## Sprint 5 discussions
+
+Discussion endpoints under /api/documents/:id/threads use the same document queue as revocation. Creation validates relative positions against committed text and atomically stores the thread and opener. Clients refetch after a committed change.

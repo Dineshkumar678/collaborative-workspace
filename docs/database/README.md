@@ -320,3 +320,7 @@ Join `comments.author_id` to `users.id` to display `users.display_name`. Omit `a
 **Agreed · decision 044.** Use `created_at TIMESTAMPTZ NOT NULL DEFAULT now()` on each opening comment and reply. PostgreSQL supplies the timestamp. Display this time alongside the author. Derive the thread start time from the [opening message](#identifying-the-opening-comment) and omit a separate `comment_threads.created_at` column.
 
 For example, if Priya asks a question at 10:00 and Dinesh replies at 10:15, the thread still started at 10:00. Keep [reply display order](#reply-display-order) and opening-author checks based on the message ID, even when timestamps are equal.
+
+## Sprint 5 discussions
+
+Migration 005 implements comment_threads and comments with binary anchors and cascading document cleanup.

@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 
 export async function request(url: string, method = 'GET', data?: object) {
   const response = await fetch('/api/'+url,{method,headers:{'X-Workspace':'1','Content-Type':'application/json'},body:data && JSON.stringify(data)})
-  if (!response.ok) throw new Error(response.status === 404 ? 'This link is no longer available.' : 'Unable to complete this request.')
+  if (!response.ok) {
+    const data=await response.json().catch(()=>null)
+    throw new Error(data?.error ?? (response.status===404?'This link is no longer available.':'Unable to complete this request.'))
+  }
   return response.status === 204 ? null : response.json()
 }
 

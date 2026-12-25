@@ -150,5 +150,8 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
     for (const p of rooms.get(id)?.peers ?? []) p.socket.close(4003,'Document deleted')
   }
   function close() { for (const ws of sockets.clients) ws.terminate(); sockets.close() }
-  return {attach,revoke,disconnect,deleted,online,close}
+  function notify(id:string,type:string) {
+    for (const p of rooms.get(id)?.peers ?? []) send(p.socket,{type})
+  }
+  return {notify,ordered,attach,revoke,disconnect,deleted,online,close}
 }
