@@ -131,3 +131,7 @@ Added owner-managed links with hash-only storage, invitation previews, idempoten
 ## Sprint 5 discussions
 
 Sprint 5 implements and tests anchored threads, chronological replies, role-checked resolution and live refresh.
+
+## Sprint 6
+
+Sprint 6 adds automatic and named versions, read-only previews, atomic compaction, restoration attribution and a fresh editor replica after restore. Owners and editors may save labelled versions. The count fallback uses 1,000 updates.

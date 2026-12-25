@@ -44,3 +44,7 @@ offline work and recovery                    PostgreSQL 16 via pg
 - **Agreed** describes a design choice. **Proposed** describes a suggested approach. **Open** marks something to discuss before committing to it.
 - For each decision, update the topic page and [decision log](decisions/README.md). When a feature ships, add its commit, checks and remaining gaps to the [work log](log/README.md). Keep the [project README](../README.md) accurate for reviewers.
 - Discuss one choice at a time. Agree on the scope, then implement, test, review CI and verify the authorized deployment for that feature before moving on.
+
+## Sprint 6
+
+Sprints 5 and 6 add selection-based discussions and version history. The project README includes both walkthroughs.

@@ -209,3 +209,7 @@ Specify how a rollback affects an in-memory Y.Doc, how to invalidate stale socke
 ## Sprint 5 discussions
 
 Discussion endpoints under /api/documents/:id/threads use the same document queue as revocation. Creation validates relative positions against committed text and atomically stores the thread and opener. Clients refetch after a committed change.
+
+## Sprint 6
+
+GET /api/documents/:id/versions lists versions newest first. POST creates a labelled checkpoint. GET /:version returns a read-only text preview. POST /:version/restore appends a restoration and refreshes the room. All version IDs are scoped to the requested document.

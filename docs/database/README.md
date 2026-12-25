@@ -324,3 +324,7 @@ For example, if Priya asks a question at 10:00 and Dinesh replies at 10:15, the 
 ## Sprint 5 discussions
 
 Migration 005 implements comment_threads and comments with binary anchors and cascading document cleanup.
+
+## Sprint 6
+
+Migration 006 adds immutable full-state Yjs checkpoints. The current restoration marker is the newest restoration row ID. Checkpoint insertion and deletion of covered updates share a transaction and document lock.

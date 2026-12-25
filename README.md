@@ -50,11 +50,11 @@ CodeMirror binds to a Yjs shared text. Each editor sends a state vector when its
 
 The single Cloud Run instance serializes editor messages and link revocation per document. Before accepting an edit it validates the session and looks up the current role in PostgreSQL. It commits the incremental update and document timestamp together, then broadcasts and acknowledges the write. Presence and cursor positions live in memory. The dashboard refreshes on membership and presence changes.
 
-An open tab can keep typing through a connection drop and send missing changes when it reconnects with write access. It also stores a plain-text recovery copy in session storage while edits await acknowledgement. The dashboard exposes retained drafts for copying. Durable IndexedDB synchronization across browser restarts, comments and version history are scheduled for later sprints.
+An open tab can keep typing through a connection drop and send missing changes when it reconnects with write access. It also stores a plain-text recovery copy in session storage while edits await acknowledgement. The dashboard exposes retained drafts for copying. Durable IndexedDB synchronization across browser restarts remains scheduled for Sprint 7.
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex implemented the sharing workflow, Yjs synchronization, CodeMirror integration and two-user release tests. Codex also helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
+OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex helped implement and test anchored comments, snapshot compaction, role checks and stale-replica recovery. Codex implemented the sharing workflow, Yjs synchronization, CodeMirror integration and two-user release tests. Codex also helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
 
 ## Private deployment check
 
@@ -69,3 +69,9 @@ In a second terminal run `BASE_URL=http://localhost:8081 node tests/smoke.mjs`. 
 ## Sprint 5 discussions
 
 Select a passage in the editor and choose **Comment on selection**. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. **Show passage** follows the surviving text. If the passage disappears, its original quote and messages remain visible.
+
+## Sprint 6 version history
+
+Open **Version history** to preview a saved version. Owners and editors can save a named version or restore a preview. Restoring keeps the previous head in history and refreshes connected editors. A disconnected writer who missed a restore gets a fresh replica and can copy pending text from the dashboard recovery draft.
+
+After 30 seconds without edits, the running service checkpoints pending updates. Continuous editing triggers a fallback at 1,000 accepted update messages. An instance that stops before its timer fires leaves those updates in PostgreSQL. On startup it schedules unfinished checkpoints again. Compaction saves a complete Yjs document and deletes covered updates in one transaction.

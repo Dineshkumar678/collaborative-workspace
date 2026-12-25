@@ -5,6 +5,8 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { Pool } from 'pg'
 import * as Y from 'yjs'
 import { sessions, type Accounts } from './accounts.js'
+import { readDocument } from './documentWork.js'
+import { checkpoint } from './versions.js'
 import { effectiveRole } from './sharing.js'
 
 interface Peer {
@@ -90,11 +92,13 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
               if (!user) return ws.close(4001)
               const access = await role(id,user.id)
               if (!access) return ws.close(4003)
+              const marker=(await db.query('SELECT id FROM document_versions WHERE document_id=$1 AND restored_from_id IS NOT NULL ORDER BY id DESC LIMIT 1',[id])).rows[0]?.id ?? null
+              if(m.marker!==marker && (m.marker!==undefined || marker!==null)) {
+                send(ws,{type:'reset',marker});return ws.close(4010,'Reload restored document')
+              }
               let room = rooms.get(id)
               if (!room) {
-                const doc = new Y.Doc()
-                const {rows} = await db.query('SELECT update_data FROM document_updates WHERE document_id=$1 ORDER BY id',[id])
-                for (const row of rows) Y.applyUpdate(doc,row.update_data)
+                const doc = await readDocument(db,id)
                 room = {doc,peers:new Set()}
               }
               const update = encode(Y.encodeStateAsUpdate(room.doc,Buffer.from(m.vector,'base64')))
@@ -128,6 +132,7 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
             const saved = await db.query(`WITH touched AS (UPDATE documents SET updated_at=now() WHERE id=$1 RETURNING id)
               INSERT INTO document_updates(document_id,update_data) SELECT id,$2 FROM touched`,[id,bytes])
             if (!saved.rowCount) return ws.close(4003)
+            scheduleSnapshot(id)
             Y.applyUpdate(room.doc,bytes)
             for (const other of room.peers) if (other !== peer) send(other.socket,{type:'update',update:m.update})
             send(ws,{type:'ack',seq:m.seq})
@@ -149,9 +154,43 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
   function deleted(id: string) {
     for (const p of rooms.get(id)?.peers ?? []) p.socket.close(4003,'Document deleted')
   }
-  function close() { for (const ws of sockets.clients) ws.terminate(); sockets.close() }
-  function notify(id:string,type:string) {
-    for (const p of rooms.get(id)?.peers ?? []) send(p.socket,{type})
+  const timers=new Map<string,NodeJS.Timeout>()
+  const counts=new Map<string,number>()
+  function scheduleSnapshot(id:string, initialCount?:number) {
+    clearTimeout(timers.get(id))
+    const count=initialCount ?? (counts.get(id) ?? 0)+1
+    counts.set(id,count)
+    const save=()=>{void ordered(id,async()=>{
+      if(timers.get(id)!==timer)return
+      timers.delete(id)
+      const client=await db.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE',[id])
+        const version=await checkpoint(client,id)
+        await client.query('COMMIT')
+        counts.delete(id)
+        if(version) notify(id,'versions')
+      } catch(e){await client.query('ROLLBACK');throw e}
+      finally {client.release()}
+    }).catch(()=>{console.error('Automatic version save failed');scheduleSnapshot(id,0)})}
+    const timer=setTimeout(save,count>=1000?0:30000)
+    timers.set(id,timer)
   }
-  return {notify,ordered,attach,revoke,disconnect,deleted,online,close}
+  async function resumeSnapshots(){
+    const pending=await db.query('SELECT document_id,count(*) AS n FROM document_updates GROUP BY document_id')
+    for(const r of pending.rows) scheduleSnapshot(r.document_id,Number(r.n))
+  }
+  function close() { for(const timer of timers.values()) clearTimeout(timer); for (const ws of sockets.clients) ws.terminate(); sockets.close() }
+  function notify(id:string,type:string,marker?:string) {
+    const room=rooms.get(id)
+    if(type==='restored' || type==='versions'){
+      clearTimeout(timers.get(id));timers.delete(id);counts.delete(id)
+    }
+    if(type==='restored' && room) {
+      for(const p of room.peers){send(p.socket,{type,marker});p.socket.close(4010,'Document restored');changed(p.user,id)}
+      rooms.delete(id);room.doc.destroy()
+    } else for (const p of room?.peers ?? []) send(p.socket,{type})
+  }
+  return {resumeSnapshots,notify,ordered,attach,revoke,disconnect,deleted,online,close}
 }

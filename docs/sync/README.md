@@ -2,7 +2,7 @@
 
 [Handbook](../README.md) · [Database](../database/README.md) · [Server responsibilities](../backend/README.md)
 
-**Target behaviour.** No Yjs dependency, live editor or sync protocol exists in the current build. The following examples explain the choices to implement and test.
+The current editor uses Yjs state vectors, PostgreSQL checkpoints and a restore marker. Browser-restart synchronization through IndexedDB remains planned.
 
 ## Why use Yjs?
 
@@ -57,8 +57,8 @@ With no previous restore, compare against an empty marker. Keep the last known r
 An incremental update covers changes. A full-state checkpoint can populate an empty Y.Doc by itself. Use a full Yjs state update such as `Y.encodeStateAsUpdate(doc)` for the latter. Plain Markdown loses identities. The lightweight `Y.snapshot` metadata alone is insufficient for an independent historical copy.
 
 - Every accepted edit is durable immediately. The 30-second timer concerns history and cleanup. After **30 seconds of document-wide inactivity** with new changes, save a version. A labelled save can also compact.
-- Continuous typing needs a count-based fallback. We discussed **1,000 updates** as an example. The exact threshold remains open after an ambiguous discussion. Count accepted updates, never words or visible characters.
-- If 500 updates accumulate and everyone leaves, they remain in PostgreSQL. The next load can reconstruct from the latest checkpoint and the remaining updates. Idle shutdown may prevent a timer from firing. The reliable scheduling and catch-up strategy is open.
+- Continuous typing needs a count-based fallback. Sprint 6 uses **1,000 accepted updates** as its fallback. Count accepted updates, never words or visible characters.
+- If 500 updates accumulate and everyone leaves, they remain in PostgreSQL. The next load can reconstruct from the latest checkpoint and the remaining updates. Idle shutdown may prevent a timer from firing. Startup finds documents with pending updates and schedules a fresh checkpoint.
 - Serialize all writers and compaction on the same document. In one transaction, lock the document, reconstruct the covered committed state, insert a complete version, delete only covered updates, then commit. Roll back both operations on failure. A writer waiting on the lock contributes to the next batch.
 - Sequence IDs can be allocated before another transaction commits. A maximum ID by itself is unsafe as a commit boundary. With coordinated writes and atomic cleanup, we chose to omit last_update_id. Keep historical versions when compacting.
 
@@ -68,4 +68,4 @@ An owner or editor selects a read-only preview. Validate the source belongs to t
 
 If version 105 is restored twice as rows 120 and 135, the reconnect marker changes from **120 to 135**. Comparing the source 105 would miss that second restore. Keep restoration records available for this check.
 
-An old Yjs update merged into the current replica cannot generally undo later changes. Replace or rebuild the active document from the chosen state. Reset obsolete undo state and ensure the IndexedDB copy cannot silently reintroduce later edits. Exactly how clients switch replicas, reject in-flight writes and reevaluate comment anchors remains to be designed.
+An old Yjs update merged into the current replica cannot generally undo later changes. Replace or rebuild the active document from the chosen state. Reset obsolete undo state and ensure the IndexedDB copy cannot silently reintroduce later edits. A restore closes the old room after commit. Every new editor handshake checks the latest restoration ID before exchanging updates. A mismatch resets the replica and undo manager. The discussion panel resolves its anchors again on the restored text.

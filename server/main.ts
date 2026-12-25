@@ -2,6 +2,7 @@ import { Pool } from 'pg'
 import { sharing } from './sharing.js'
 import { editorHub } from './editor.js'
 import { documentWork } from './documentWork.js'
+import { versions } from './versions.js'
 import { discussions } from './discussions.js'
 import express from 'express'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +27,8 @@ const events = dashboardEvents(accounts, documents, secure)
 const editor = editorHub(db, accounts, secure, events.changed)
 const links = sharing(db, accounts, events.changed, editor.revoke)
 const work=documentWork(db,accounts,editor)
-links.use(discussions(work))
+links.use(discussions(work),versions(work))
+await editor.resumeSnapshots()
 const app = createApp(accounts, secure, documents, events, links, editor)
 app.use(express.static(fileURLToPath(new URL('../web/', import.meta.url))))
 const server = app.listen(Number(process.env.PORT || 8080), '0.0.0.0')

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
+import { History } from './History'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
 import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
@@ -21,6 +22,9 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
   const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
   const [status,setStatus] = useState('Connecting…')
   const [role,setRole] = useState('')
+  const marker=useRef<string|null>(null)
+  const [replica,setReplica]=useState(0)
+  const [historyRevision,refreshHistory]=useState(0)
   const [discussionRevision,refreshDiscussions]=useState(0)
   const [,refreshAnchors]=useState(0)
   const [names,setNames] = useState<string[]>([])
@@ -83,12 +87,22 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     })
     function connect() {
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/editor/'+id)
-      ws.onopen=()=>ws.send(JSON.stringify({type:'hello',client:doc.clientID,vector:encode(Y.encodeStateVector(doc))}))
+      ws.onopen=()=>ws.send(JSON.stringify({type:'hello',client:doc.clientID,marker:marker.current,vector:encode(Y.encodeStateVector(doc))}))
       ws.onmessage=e=>{
         const m=JSON.parse(e.data)
+        if(m.type==='reset' || m.type==='restored') {
+          if(dirty) sessionStorage.setItem(recoveryKey+':restore:'+Date.now(),text.toString())
+          dirty=false
+          sessionStorage.removeItem(recoveryKey)
+          marker.current=m.marker ?? null
+          ready=false;stopped=true;access('');setStatus('Loading restored version…')
+          setReplica(v=>v+1)
+          return
+        }
+        if(m.type==='versions') refreshHistory(v=>v+1)
         if (m.type==='sync') {
           Y.applyUpdate(doc,decode(m.update),remote)
-          refreshDiscussions(v=>v+1)
+          refreshHistory(v=>v+1);refreshDiscussions(v=>v+1)
           access(m.role); ready=true
           if (dirty && writable) emit(Y.encodeStateAsUpdate(doc,decode(m.vector)))
           else if (!dirty) setStatus('Saved')
@@ -122,7 +136,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     connect()
     return ()=>{ stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);ws.onmessage=null;ws.close()
       view.destroy();manager.destroy();awareness.destroy();doc.destroy() }
-  },[id,name])
+  },[id,name,replica])
   return <section><p aria-live="polite">{role} · {status}</p>
     {names.length>0 && <p>Online: {names.join(', ')}</p>}
     <div className="editor" ref={host}/>
@@ -133,6 +147,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
         const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
         const a=document.createElement('a');a.href=url;a.download=title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
       }}>Export Markdown</button></div>
+    {role && <History id={id} role={role} revision={historyRevision} saved={status==='Saved'}/>}
     {role && <Discussions id={id} role={role} revision={discussionRevision} selection={()=>actions.current?.selection() ?? null} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>}
   </section>
 }

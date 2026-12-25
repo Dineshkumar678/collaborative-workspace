@@ -12,6 +12,8 @@ export class DocumentError extends Error {
 export async function readDocument(db: Pick<PoolClient,'query'>, id:string) {
   const doc = new Y.Doc()
   doc.getText('body')
+  const latest=await db.query('SELECT snapshot_data FROM document_versions WHERE document_id=$1 ORDER BY id DESC LIMIT 1',[id])
+  if(latest.rowCount) Y.applyUpdate(doc,latest.rows[0].snapshot_data)
   const result = await db.query('SELECT update_data FROM document_updates WHERE document_id=$1 ORDER BY id',[id])
   for (const row of result.rows) Y.applyUpdate(doc,row.update_data)
   return doc
@@ -36,7 +38,7 @@ export function documentWork(pool:Pool, accounts:Accounts, editor:EditorHub) {
             if (!role) throw new DocumentError(403,'Document access required.')
             const result=await handler({db,id,user:user.id,role,req})
             await db.query('COMMIT')
-            if (event) editor.notify(id,event)
+            if (event) editor.notify(id,event,event==='restored'?(result as {id:string}).id:undefined)
             return result
           } catch(e) {await db.query('ROLLBACK');throw e}
           finally {db.release()}

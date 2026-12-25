@@ -89,3 +89,7 @@ Discuss the smallest useful feature and its failure cases, agree on the design, 
 - Exercise the ten screen states. Record any known gaps, including demo identity limits, offline behaviour and single-instance assumptions.
 - Update the project README with the actual synchronization and conflict logic, AI tools and their contribution. Remove any claims that the implementation does not support.
 - Check the reviewer can use the chosen delivery path. A private URL alone does not grant access. Include the source repository and setup instructions even when a demo is available.
+
+## Sprint 6
+
+The browser suite checks anchor movement, orphaned quotes, replies, resolution, a real 30-second automatic checkpoint, preview and persisted restoration. The protocol suite exercises role enforcement and stale editor handshakes.

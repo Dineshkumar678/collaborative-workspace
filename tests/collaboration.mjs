@@ -23,7 +23,7 @@ async function login() {
   cookies.push(cookie)
   return cookie
 }
-async function open(cookie,doc) {
+async function open(cookie,doc,marker=null) {
   const ws=new WebSocket(base.replace(/^http/,'ws')+'/api/editor/'+id,{headers:{...headers,Origin:base,Cookie:cookie},handshakeTimeout:20000})
   sockets.push(ws)
   const queue=[]
@@ -39,7 +39,7 @@ async function open(cookie,doc) {
   }
   await once(ws,'open')
   const send=m=>ws.send(JSON.stringify(m))
-  send({type:'hello',client:doc.clientID,vector:Buffer.from(Y.encodeStateVector(doc)).toString('base64')})
+  send({type:'hello',marker,client:doc.clientID,vector:Buffer.from(Y.encodeStateVector(doc)).toString('base64')})
   const sync=await next('sync')
   Y.applyUpdate(doc,Buffer.from(sync.update,'base64'))
   return {next,send,ws,role:sync.role}
@@ -104,6 +104,30 @@ try {
   const fresh=new Y.Doc()
   await open(owner,fresh)
   assert.equal(fresh.getText('body').toString(),mine.getText('body').toString())
+  const history='documents/'+id+'/versions'
+  assert.equal((await api(history,'POST',commenter,{label:'Denied'})).status,403)
+  const version=await api(history,'POST',owner,{label:'Reviewed'})
+  assert.equal(version.status,201)
+  const vid=(await version.json()).id
+  const before=await (await api(history+'/'+vid,'GET',commenter)).json()
+  assert.equal(before.text,mine.getText('body').toString())
+  const current=await open(owner,new Y.Doc())
+  const event=current.next('restored')
+  const restore=await api(history+'/'+vid+'/restore','POST',owner,{})
+  assert.equal(restore.status,201)
+  const marker=(await restore.json()).id
+  assert.equal((await event).marker,marker)
+  const stale=new WebSocket(base.replace(/^http/,'ws')+'/api/editor/'+id,{headers:{...headers,Origin:base,Cookie:owner}})
+  sockets.push(stale)
+  await once(stale,'open')
+  const reset=once(stale,'message')
+  stale.send(JSON.stringify({type:'hello',marker:null,client:42,vector:'AA=='}))
+  const [frame]=await reset
+  assert.deepEqual(JSON.parse(frame.toString()),{type:'reset',marker})
+  const reopened=new Y.Doc()
+  await open(owner,reopened,marker)
+  assert.equal(reopened.getText('body').toString(),before.text)
+  console.log('Passed anchored comments, role enforcement, labelled history, preview, restore and stale reconnect.')
   console.log('Passed role fallback, server rejection, last-grant revocation, concurrent convergence and persisted reopen.')
 } finally {
   for(const ws of sockets) ws.terminate()
