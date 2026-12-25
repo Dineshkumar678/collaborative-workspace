@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 
 test.use({ launchOptions: process.env.CHROME ? {channel:'chrome'} : {} })
 test('two browser sessions, collision, reload and release', async ({browser, page}) => {
-  const name = 'Ravi-' + randomUUID().slice(0, 6)
+  const name = 'Ravi-' + randomUUID() + 'Testing'
   const mobile = await browser.newPage({ viewport:{width:375,height:720} })
   for (const client of [page, mobile]) {
     await client.goto(process.env.BASE_URL || 'http://127.0.0.1:8080')
@@ -19,7 +19,18 @@ test('two browser sessions, collision, reload and release', async ({browser, pag
   await expect(field).toHaveAttribute('aria-invalid','true')
   await expect(field).toHaveAccessibleDescription(new RegExp(name))
   await expect(mobile.locator('#name + #name-error + button')).toHaveText('Continue')
-  await field.fill(name+'x')
+  for (const width of [320, 375, 768, 1440]) {
+    await mobile.setViewportSize({width,height:720})
+    const input = await field.boundingBox()
+    const alert = await mobile.getByRole('alert').boundingBox()
+    const button = await mobile.getByRole('button',{name:'Continue'}).boundingBox()
+    expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect(alert!.y).toBeGreaterThanOrEqual(input!.y + input!.height)
+    expect(button!.y).toBeGreaterThanOrEqual(alert!.y + alert!.height)
+    expect(button!.x).toBe(input!.x)
+    expect(button!.width).toBe(input!.width)
+  }
+  await field.fill('Another name')
   await expect(mobile.getByRole('alert')).toHaveCount(0)
   await field.fill(name)
   await page.reload()

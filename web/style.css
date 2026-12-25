@@ -70,11 +70,24 @@ main { grid-template-columns: minmax(0, 1fr) }
 
 .offline-banner { padding:.75rem 1rem; background:#fff4d8; color:#59420d; border-left:3px solid #be8319; border-radius:.25rem; }
 
-.signin-card { width: min(100%, 370px); padding: 26px; border-radius: 10px; box-shadow: none }
-.signin-card .brand { margin-bottom: 24px }
-.signin-card h1 { font-size: 22px; margin-bottom: 18px }
-.signin-card label { color: #536380 }
-.signin-card input { margin: 0; padding: 9px 12px; border-radius: 7px }
-.signin-card input[aria-invalid=true] { border-color: #c1273c }
-.signin-card #name-error { margin: 6px 0 0; line-height: 1.4 }
-.signin-card form > button { margin-top: 17px; padding: 10px 15px; border-radius: 7px }
+main:has(> .signin-card) { background: #f5f6f8; padding: clamp(12px, 4vw, 20px) }
+.signin-card {
+  width: min(100%, 370px);
+  min-width: 0;
+  padding: clamp(16px, 6vw, 26px);
+  border: 1px solid #d7deeb;
+  border-radius: 10px;
+  box-shadow: none;
+  color: #1d2331;
+}
+.signin-card .brand { margin-bottom: 24px; font-size: 20px; gap: 6px }
+.signin-card h1 { font-size: 21px; letter-spacing: -.45px; margin-bottom: 18px }
+.signin-card label { color: #59657b; font-size: 13px; margin-bottom: 5px }
+.signin-card input { margin: 0; min-width: 0; padding: 8px 12px; border-radius: 7px }
+.signin-card input[aria-invalid=true] { border-color: #e02c42 }
+.signin-card #name-error { margin: 6px 0 0; color: #ca142a; line-height: 1.45; font-size: 13px; overflow-wrap: anywhere }
+.signin-card form > button { margin-top: 17px; min-height: 44px; padding: 10px 15px; border-radius: 7px; background: #315ad5; font-size: 14px }
+.signin-card form > button:hover:enabled { background: #2346b3 }
+@media (min-width: 600px) {
+  .signin-card input { font-size: 14px; min-height: 40px }
+}
