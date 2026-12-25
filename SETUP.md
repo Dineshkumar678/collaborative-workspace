@@ -6,6 +6,8 @@ Choose **Docker Compose** for a single-command setup or **Node.js and PostgreSQL
 
 ## Prebuilt Docker Hub image
 
+[**Docker Hub setup guide**](docs/docker-hub/README.md) · Start Folio, test collaboration and troubleshoot local setup.
+
 For a local demo, start Docker and run the [one-command quick start](README.md#quick-start-with-docker-hub). It downloads the [Compose configuration](compose.hub.yaml) and pulls the public [Folio image](https://hub.docker.com/r/dineshkumar678/folio-workspace) for Linux AMD64 or ARM64. The release tag `6f1b46f` corresponds to [the application source](https://github.com/Dineshkumar678/collaborative-workspace/tree/6f1b46f). The app needs PostgreSQL, so use Compose to start both services together.
 
 To keep the configuration for later, run these commands in a new folder instead.

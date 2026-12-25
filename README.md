@@ -22,6 +22,8 @@ Folio is a collaborative Markdown workspace. Collaborators can edit the same doc
 
 ### Quick start with Docker Hub
 
+[**Docker Hub setup guide**](docs/docker-hub/README.md) · Start Folio, test collaboration and troubleshoot local setup.
+
 With Docker and Compose v2 running, paste this command in Bash, Zsh or WSL.
 
 ```sh
