@@ -1,9 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useId, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
 
 import {cachedList,draftsFor,reconcile} from './offline'
-import { Participants } from './Participants'
+import './dashboard.css'
 import { Sharing } from './Sharing'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
@@ -17,7 +17,25 @@ function lastEdit(value: string, now: number) {
   return relative.format(-Math.floor(minutes / 1440), 'day')
 }
 
-export function Dashboard({ name, onExpired, initial }: { initial?:string, name: string, onExpired: () => void }) {
+function Popup({label,icon,children}:{label:string,icon:string,children:ReactNode}) {
+  const id=useId()
+  const trigger=useRef<HTMLButtonElement>(null)
+  return <>
+    <button ref={trigger} className="popup-trigger" aria-label={label} title={label} popoverTarget={id}>{icon}</button>
+    <div id={id} className="document-popup" popover="auto" onToggle={event=>{
+      const panel=event.currentTarget
+      if(!panel.matches(':popover-open') || !trigger.current)return
+      const anchor=trigger.current.getBoundingClientRect()
+      panel.style.left=Math.max(8,anchor.right-panel.offsetWidth)+'px'
+      panel.style.top=(anchor.bottom+panel.offsetHeight+8>innerHeight ?
+        Math.max(8,anchor.top-panel.offsetHeight-4):anchor.bottom+4)+'px'
+    }} onClick={event=>{
+      if((event.target as Element).closest('button'))event.currentTarget.hidePopover()
+    }}>{children}</div>
+  </>
+}
+
+export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>void, initial?:string, name: string, onExpired: () => void }) {
   const [rows, setRows] = useState<DocumentSummary[]>()
   const [localDrafts,setLocalDrafts]=useState<Awaited<ReturnType<typeof draftsFor>>>([])
   useEffect(()=>{
@@ -162,7 +180,7 @@ export function Dashboard({ name, onExpired, initial }: { initial?:string, name:
     {localDrafts.map(d=><details key={d.key}><summary>Local recovery draft</summary><textarea aria-label="Recovered text" readOnly value={d.text}/></details>)}
     {message && <p role="alert">{message}</p>}
     {failed && <p role="alert">{rows ? 'Couldn’t refresh. This list may be outdated.' : 'Couldn’t load your documents.'}</p>}
-    {busy && <p role="status">{rows ? 'Refreshing…' : 'Loading documents…'}</p>}
+    {busy && !rows && <p role="status">Loading documents…</p>}
   </>
   if (current) return <>
     <button className="quiet back" disabled={saving} onClick={() => { setRenaming(undefined); setSelected(undefined) }}>← All documents</button>
@@ -175,30 +193,56 @@ export function Dashboard({ name, onExpired, initial }: { initial?:string, name:
     {current.role === 'owner' && <Sharing key={'share-'+current.id} id={current.id}/>}
   </>
 
-  return <>
-    <div className="toolbar">
-      <h1>{name}’s documents</h1>
-      <div className="actions">
-        <button className="quiet" disabled={busy || saving} onClick={load}>{failed ? 'Try again' : 'Refresh'}</button>
-        <button disabled={saving || busy || !!renaming} onClick={() => save('POST')}>New document</button>
-      </div>
+  return <div className="library">
+    <div className="library-bar">
+      <h1>Your documents</h1>
+      <button className="new-document" disabled={saving || busy || !!renaming} onClick={() => save('POST')}>+ New document</button>
+      <Popup label={'Account for '+name} icon={Array.from(name)[0].toUpperCase()}>
+        <strong>{name}</strong>
+        <button disabled={busy || saving} onClick={load}>Refresh</button>
+        <button onClick={signOut}>Sign out</button>
+      </Popup>
     </div>
+    <div className="library-body">
+    {failed && <button className="quiet" onClick={load}>Try again</button>}
     {feedback}
     {Object.keys(sessionStorage).filter(k=>k.startsWith('folio-draft:'+name+':')).map(key=><details key={key}><summary>Local recovery draft</summary>
       <textarea aria-label="Local recovery draft" readOnly value={sessionStorage.getItem(key) ?? ''}/></details>)}
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
-    {!!rows?.length && <ul className="documents">{rows.map(doc => <li key={doc.id}>
-      <div className="details">
-        <button className="title" disabled={saving} onClick={() => { setRenaming(undefined); setSelected(doc.id) }}>{doc.title}</button>
-        <span className="role">{doc.role}</span>
-        <div className="meta">
-          <span>Owned by {doc.owner.displayName}</span>
-          <time dateTime={doc.updatedAt} title={new Date(doc.updatedAt).toLocaleString()}>Edited {lastEdit(doc.updatedAt, now).toLocaleLowerCase()}</time>
-          {doc.onlineUsers.length ? <Participants people={doc.onlineUsers.map(u=>({name:u.displayName,color:u.color}))}/> : <span>0 online</span>}
-        </div>
+    {!!rows?.length && <>
+      <div className="library-grid column-labels" aria-hidden="true">
+        <span>Title</span><span>Owner</span><span>Last edited</span><span>Your role</span><span>Online</span>
       </div>
-      {controls(doc)}
-    </li>)}</ul>}
-  </>
+      <ul className="library-list" aria-label="Documents">{rows.map(doc => {
+        const owner=doc.role==='owner'?'You':doc.owner.displayName
+        const open=()=>{setRenaming(undefined);setSelected(doc.id)}
+        const age=lastEdit(doc.updatedAt,now)
+        return <li key={doc.id}>
+          <div className="library-grid document-row">
+            <button className="document-title" title={doc.title} disabled={saving} onClick={open}>{doc.title}</button>
+            <span className="owner-name" title={doc.owner.displayName}><span className="mobile-label">Owner </span>{owner}</span>
+            <time dateTime={doc.updatedAt} title={new Date(doc.updatedAt).toLocaleString()}>
+              <span className="mobile-label">Last edited </span>{age==='yesterday'?'Yesterday':age}
+            </time>
+            <div><span className="mobile-label">Your role </span><span className="access-badge">{doc.role}</span></div>
+            <div className="online-cell">
+              <span className="mobile-label">Online </span>
+              {doc.onlineUsers.length ? <ul aria-label="Online participants">{doc.onlineUsers.map(user=>
+                <li key={user.id} className="avatar" title={user.displayName} aria-label={user.displayName}
+                  style={{backgroundColor:user.color}}>{Array.from(user.displayName)[0].toUpperCase()}</li>
+              )}</ul> : <span aria-label="Nobody online">–</span>}
+            </div>
+            <div className="row-menu">
+              {renaming!==doc.id && <Popup label={'Actions for '+doc.title} icon="⋯">
+                {doc.role==='owner'?controls(doc):<button onClick={open}>Open document</button>}
+              </Popup>}
+            </div>
+          </div>
+          {renaming===doc.id && controls(doc)}
+        </li>
+      })}</ul>
+    </>}
+    </div>
+  </div>
 }

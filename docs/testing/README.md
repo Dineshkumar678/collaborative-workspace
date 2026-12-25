@@ -101,3 +101,7 @@ Run node tests/offline.mjs with BASE_URL pointing at the running workspace. It c
 ## Screen guide acceptance checks
 
 Run node tests/guide.mjs against the running service. Two independent Chromium sessions on one test machine measure the time from browser input to a remote text update and from editor join or departure to the corresponding avatar update. A peer that stops answering pings exercises silent disconnect detection. The receiver records the first animation frame after the matching DOM change. Each typing sample must complete within 1,000 ms and each presence sample within 2,000 ms. These are observed test conditions.
+
+## Screen 2 · Documents
+
+The browser suite checks horizontal overflow and menu placement from 320 to 1440 pixels with a 255-character title, a 48-character owner name and nine online participants. It also exercises dashboard rename, confirmed deletion and the non-owner Open document action.

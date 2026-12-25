@@ -103,3 +103,7 @@ The service worker caches the release shell and its JavaScript and CSS. REST and
 ## Screen guide acceptance checks
 
 The editor and dashboard show participant initials with names in the same color as each person’s cursor. Multiple tabs for an account share its color. Selecting text by mouse or keyboard opens the discussion composer for commenters, editors and owners. The offline banner reassures writers when local recovery storage is available.
+
+## Screen 2 · Documents
+
+The dashboard uses the five columns from page 3 and an actions menu per row. On screens up to 760 pixels wide, each document stacks its labeled details. Titles and names can wrap, as can groups of online avatars. The account menu contains Refresh and Sign out.

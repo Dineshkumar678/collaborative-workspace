@@ -81,7 +81,7 @@ function Workspace() {
     {active === undefined ? (
       error ? <button onClick={() => session('load')}>Try again</button> : <p role="status">Opening your workspace…</p>
     ) : active ? <>
-      <Dashboard key={active+(documentId ?? '')} initial={documentId} name={active} onExpired={expired} />
+      <Dashboard key={active+(documentId ?? '')} initial={documentId} signOut={()=>session('leave')} name={active} onExpired={expired} />
     </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
       <h1>Join the workspace</h1>
       <label htmlFor="name">Display name</label>

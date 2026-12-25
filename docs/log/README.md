@@ -147,3 +147,7 @@ Added participant avatars, selection-triggered comment composition and the offli
 ## Screen 1 · Sign-in review
 
 The centered Folio sign-in card follows page 2 of the guide. An active-name error is attached to the display-name input and appears between that field and Continue. Editing the name clears the error.
+
+## Screen 2 · Documents
+
+Matched the page 3 document dashboard, with an account menu and responsive rows. Only owners see Rename and Delete. Other roles can open the document through its title or the row menu.
