@@ -22,7 +22,7 @@ Public release    Cloud Build ── Artifact Registry ── Cloud Run ── C
 | Cloud Build and Artifact Registry | Build and retain container images for a separate release | Release a known version independently of CI |
 | Cloud Logging | Service output and troubleshooting | Diagnose failures without logging tokens, cookies or document text |
 
-The [public demo](https://folio-1047559536788.asia-south1.run.app) serves the sign-in screen directly. Revision `folio-00019-mpp` served application commit `68c1135` at the last release check. The original private rollout is historical. Public access to the sign-in page does not grant access to the private source repository.
+The [public demo](https://folio-1047559536788.asia-south1.run.app) serves the sign-in screen directly. Revision `folio-00019-mpp` served application commit `68c1135` at the last release check. The original private rollout is historical. The [source repository](https://github.com/Dineshkumar678/collaborative-workspace) is public. Document access still requires a Folio session and ownership or a joined link.
 
 ## Why keep managed services?
 

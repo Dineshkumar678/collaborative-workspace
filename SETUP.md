@@ -6,7 +6,7 @@ Choose **Docker Compose** for a single-command setup or **Node.js and PostgreSQL
 
 ## 1. Get the source
 
-Use Git with a GitHub account authorized for the private repository.
+Clone the public repository with Git. No GitHub account is required.
 
 ```sh
 git clone https://github.com/Dineshkumar678/collaborative-workspace.git
@@ -110,7 +110,7 @@ Folio reads environment variables from the process. There is no application-leve
 
 | Symptom | What to do |
 | --- | --- |
-| GitHub says repository not found | Confirm repository access and your GitHub identity, or use the supplied source archive |
+| GitHub says repository not found | Check the repository URL or download the [source ZIP](https://github.com/Dineshkumar678/collaborative-workspace/archive/refs/heads/main.zip) |
 | Docker daemon unavailable | Start Docker and retry `docker info` |
 | Unknown Compose command | Check `docker-compose version`. Use the standalone executable if it reports v2 |
 | Missing `docker-buildx` | Install or enable Buildx. On engines that still support the classic builder, the tested standalone fallback is `DOCKER_BUILDKIT=0 docker-compose up --build -d --wait` |

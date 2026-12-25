@@ -10,7 +10,7 @@ Folio is a collaborative Markdown workspace. Two people can edit the same docume
 
 ## Run locally
 
-Install Git and Docker with Compose v2. Start Docker, then run these commands with a GitHub account that has repository access. If you received a source archive, extract it and run the last command from the directory containing `compose.yaml`.
+Install Git and Docker with Compose v2. Start Docker, then run these commands. The [public repository](https://github.com/Dineshkumar678/collaborative-workspace) can be cloned without signing in. If you received a source archive, extract it and run the last command from the directory containing `compose.yaml`.
 
 ```sh
 git clone https://github.com/Dineshkumar678/collaborative-workspace.git
