@@ -173,3 +173,7 @@ The editor sidebar keeps Documents and + New document above a separately scrolli
 ## Screen 5 · Undo, redo and export
 
 Applied the page 6 behavior to the existing editor toolbar. Preserved the updated arrows, Home button and pinned document creation action. Added a two-browser regression test for interleaved edits, keyboard shortcuts, button states, responsive example layout and the exact contents of an offline Markdown download.
+
+## Screens 6–10 · Remaining screen guide pages
+
+Updated history, link management, invitation sign-in, offline state and viewer access. The invitation preview includes the document owner’s display name. The editor sends an explicit 403 status with a rejected write. Browser coverage includes long titles, version labels and unbroken paragraphs from 320 to 1440 px, guest sign-in, returning guests, revocation, offline edits and read-only controls.

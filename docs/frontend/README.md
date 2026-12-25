@@ -131,3 +131,11 @@ Owners can choose Rename from the row menu or click the editor toolbar title. Th
 Only the local CodeMirror binding registers its origin with the Yjs undo manager. A remote text edit ends the current typing group, so the next local edit can be undone independently. Toolbar actions return focus to the editor. The Before and After illustration lives outside CodeMirror. It stacks vertically when the writing area is narrow.
 
 Export reads the live Yjs text and produces a Markdown file locally. The filename replaces unsupported characters, keeps one .md extension and limits the base to 240 UTF-8 bytes.
+
+## Screens 6–10
+
+- **Version history** opens in a full-screen dialog. Version numbers follow the document’s chronological history. The selected snapshot stays in view as new saves arrive. The preview sits below the list on narrow screens.
+- **Sharing** opens a modal with View, Comment and Edit. A token is available to copy only while the issuing editor retains it. Link management uses the link ID. Changing the role selector leaves existing grants unchanged.
+- **Invitations** show the owner, title and role. Open document signs in if needed, joins once and removes the token from the address bar after success.
+- **Offline editing** shows the durable queue count and highlights new local insertions with temporary CodeMirror decorations. Highlights never enter the saved text. Sync and acknowledgement still use Yjs and IndexedDB.
+- **Viewers** get a read-only editor, role badge and access banner. They can preview history and export text. An actual rejected write produces a 403 notice.

@@ -138,7 +138,7 @@ export function editorHub(db: Pool, accounts: Accounts, secure: boolean, changed
             }
             if (m.type !== 'update' || !(await auth.current(cookie))) return ws.close(4001)
             const access = await role(id,peer.user)
-            if (access !== 'owner' && access !== 'editor') return send(ws,{type:'denied',role:access})
+            if (access !== 'owner' && access !== 'editor') return send(ws,{type:'denied',status:403,role:access})
             const bytes = Buffer.from(m.update,'base64')
             Y.decodeUpdate(bytes)
             const saved = await db.query(`WITH touched AS (UPDATE documents SET updated_at=now() WHERE id=$1 RETURNING id)

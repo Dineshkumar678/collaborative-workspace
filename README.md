@@ -26,7 +26,9 @@ Before Express listens, [node-pg-migrate](server/migrate.ts) applies pending [us
 
 This release starts with empty UUIDv7 accounts. An existing `workspace_users` table stays untouched. Old cookies lead to sign-in again. After sign-in, the dashboard reads owned and joined documents from PostgreSQL. New accounts start with an empty list. On **Your documents**, choose **+ New document** to create a private document. Search by title across all your documents. Results keep the most recently edited documents first and show ten per page. Open a document by selecting its title. Owners can use the row’s **⋯** menu to rename or delete it. The account initial opens Refresh and Sign out. Owners can rename in place from the row menu or by clicking the editor toolbar title. Press Enter to save or Escape to cancel. The toolbar’s **⋯** menu also provides Delete. Rename the document, return to the dashboard and open a second tab to see metadata updates. Only the owner can rename or permanently delete a document. The browser asks for confirmation before deleting it.
 
-Open a document, choose **Share**, select a role and create a link. Open it in a separate browser profile, preview the role, sign in and join. Editors can type together, see named cursors and matching colored avatars, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
+Choose **Share**, select **View**, **Comment** or **Edit**, then choose **Create link** and **Copy**. The server stores only a token hash. After a reload, create a fresh link to copy and use **Revoke link** to retire an older one.
+
+Open the invitation in another browser profile. Check the owner, title and role, enter a display name if prompted and choose **Open document**. The document appears on the guest’s dashboard. Viewers can read, export, review discussions and preview versions. Editors can type together, see named cursors and matching colored avatars, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
 
 ### Editor and presence
 
@@ -62,7 +64,7 @@ CodeMirror binds to a Yjs shared text. Each editor sends a state vector when its
 
 The single Cloud Run instance serializes editor messages and link revocation per document. Before accepting an edit it validates the session and looks up the current role in PostgreSQL. It commits the incremental update and document timestamp together, then broadcasts and acknowledges the write. Presence and cursor positions live in memory. The dashboard refreshes on membership and presence changes.
 
-Previously opened documents can be edited offline in the same browser profile. IndexedDB stores each account’s Yjs state, pending update IDs and latest restoration ID. The pending count appears after local storage commits. The server acknowledges a write after committing it to PostgreSQL. Acknowledging one browser tab clears only the updates it sent.
+Previously opened documents can be edited offline in the same browser profile. IndexedDB stores each account’s Yjs state, pending update IDs and latest restoration ID. The offline banner appears above the document. New offline text is highlighted during the disconnection. The toolbar shows the pending count after local storage commits. Text and the queue survive a browser restart, while highlighting lasts only for the current editing session. The server acknowledges a write after committing it to PostgreSQL. Acknowledging one browser tab clears only the updates it sent.
 
 **Try the restart flow.** Open a shared document online in two browser profiles. Disconnect the first profile, check the offline banner, type, and wait for a pending-change count. Close that browser. Edit the document from the second profile. Reopen the first profile while still offline and select the previously opened document. Reconnect and wait for **Saved**. Both edits should appear in both editors.
 
@@ -88,6 +90,6 @@ Select text to open **Add a comment** below the paragraph. Type a message and ch
 
 ## Sprint 6 version history
 
-Open **History** to preview a saved version. Owners and editors can save a named version or restore a preview. Restoring keeps the previous head in history and refreshes connected editors. A disconnected writer who missed a restore gets a fresh replica and can copy pending text from the dashboard recovery draft.
+Open **History** and select a numbered card for a read-only preview. Manual versions and restores show the recorded author. Automatic snapshots are labelled Auto-save. Owners and editors can save a named version or restore a preview. Restoring keeps the previous head in history and refreshes connected editors. A disconnected writer who missed a restore gets a fresh replica and can copy pending text from the dashboard recovery draft.
 
 After 30 seconds without edits, the running service checkpoints pending updates. Continuous editing triggers a fallback at 1,000 accepted update messages. An instance that stops before its timer fires leaves those updates in PostgreSQL. On startup it schedules unfinished checkpoints again. Compaction saves a complete Yjs document and deletes covered updates in one transaction.

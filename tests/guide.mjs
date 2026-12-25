@@ -116,17 +116,17 @@ try{
   await guest.getByRole('button',{name:docTitle,exact:true}).click()
   await expect(guest.getByText('editor · Saved')).toBeVisible()
   await guest.context().setOffline(true)
-  await expect(guest.getByText(/You’re offline. Keep typing/)).toBeVisible()
+  await expect(guest.getByText(/You are offline. Keep editing/)).toBeVisible()
   await guest.context().setOffline(false)
   await expect(guest.getByText('editor · Saved')).toBeVisible()
-  await expect(guest.getByText(/You’re offline. Keep typing/)).toHaveCount(0)
+  await expect(guest.getByText(/You are offline. Keep editing/)).toHaveCount(0)
 
   for(const role of ['commenter','viewer']){
     const reader=await browser.newPage()
     await login(reader,role+'-'+suffix)
     await grant(reader,role)
     await reader.getByRole('button',{name:docTitle,exact:true}).click()
-    await expect(reader.getByText(role+' · Saved')).toBeVisible()
+    await expect(reader.locator('.role-pill[data-status=Saved]').filter({hasText:role})).toBeVisible()
     await reader.locator('.cm-line').first().dblclick({position:{x:6,y:7}})
     if(role==='commenter'){
       const composer=reader.getByLabel('Discussion message')

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
+
+import {Modal} from './Modal'
+import './sharing.css'
 
 export async function request(url: string, method = 'GET', data?: object) {
   const response = await fetch('/api/'+url,{method,headers:{'X-Workspace':'1','Content-Type':'application/json'},body:data && JSON.stringify(data)})
@@ -9,44 +12,113 @@ export async function request(url: string, method = 'GET', data?: object) {
   return response.status === 204 ? null : response.json()
 }
 
-export function Invitation({active,joined}:{active:boolean,joined:(id:string)=>void}) {
-  const token = location.hash.slice('#/join/'.length)
-  const [preview,setPreview] = useState<{title:string,role:string}>()
-  const [error,setError] = useState('')
-  useEffect(() => { let live=true
-    request('invitations/preview','POST',{token}).then(value => live && setPreview(value)).catch(e => live && setError(e.message))
-    return () => {live=false}
+interface InvitationProps {
+  token:string
+  active:boolean
+  busy:boolean
+  canOpen:boolean
+  signIn:()=>Promise<boolean|undefined>
+  joined:(id:string)=>void
+  children:ReactNode
+}
+export function Invitation({token,active,busy,canOpen,signIn,joined,children}:InvitationProps){
+  const [preview,setPreview]=useState<{title:string,role:string,owner:string}>()
+  const [error,setError]=useState('')
+  const [opening,setOpening]=useState(false)
+  useEffect(()=>{
+    let live=true
+    request('invitations/preview','POST',{token}).then(value=>{if(live)setPreview(value)})
+      .catch(e=>{if(live)setError(e.message)})
+    return ()=>{live=false}
   },[token])
-  return <section>{error ? <p role="alert">{error}</p> : preview ? <>
-    <h2>Invitation to {preview.title}</h2><p>Shared with {preview.role} access.</p>
-    {active && <button onClick={() => request('invitations/join','POST',{token}).then(r => joined(r.id)).catch(e => setError(e.message))}>Join document</button>}
-  </> : <p>Checking invitation…</p>}</section>
+  async function open(){
+    setOpening(true);setError('')
+    try{
+      if(!active && !await signIn())return
+      const result=await request('invitations/join','POST',{token})
+      if(location.hash==='#/join/'+token)joined(result.id)
+    }catch(e){setError((e as Error).message)}finally{setOpening(false)}
+  }
+  return <>
+    {preview ? <form onSubmit={e=>{e.preventDefault();void open()}}>
+      <h1>{preview.owner} shared “{preview.title}”</h1>
+      <p>You will join as <span className="access-badge">{preview.role}</span></p>
+      {children}
+      <button disabled={busy || opening || !canOpen}>{opening?'Opening…':'Open document'}</button>
+    </form> : !error && <p role="status">Checking invitation…</p>}
+    {error && <p role="alert">{error}</p>}
+    {(active || error) && <a href="/">Back to Folio</a>}
+  </>
 }
 
 interface Link {id:string,role:string,created_at:string}
-export function Sharing({id,open}:{id:string,open:boolean}) {
-  const [links,setLinks] = useState<Link[]>([])
-  const [role,setRole] = useState('viewer')
-  const [issued,setIssued] = useState('')
-  const [error,setError] = useState('')
-  const [busy,setBusy] = useState(false)
-  const path = 'documents/'+id+'/links'
-  async function run(action:()=>Promise<void>) {
-    setBusy(true); setError('')
-    try { await action(); setLinks(await request(path)) } catch(e) { setError((e as Error).message) }
-    finally { setBusy(false) }
-  }
+const roles={viewer:'View',commenter:'Comment',editor:'Edit'}
+interface ShareProps {id:string,title:string,open:boolean,close:()=>void}
+export function Sharing({id,title,open,close}:ShareProps) {
+  const [links,setLinks]=useState<Link[]>([])
+  const [role,setRole]=useState('viewer')
+  const [issued,setIssued]=useState<{id:string,role:string,url:string}>()
+  const [copied,setCopied]=useState(false)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const path='documents/'+id+'/links'
   useEffect(()=>{
-    if(open) void run(async()=>{})
+    if(!open)return
+    let live=true
+    setBusy(true);setError('');setCopied(false)
+    request(path).then((rows:Link[])=>{
+      if(!live)return
+      setLinks(rows)
+      setIssued(previous=>rows.some(link=>link.id===previous?.id)?previous:undefined)
+    }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setBusy(false)})
+    return ()=>{live=false}
   },[open,path])
-  return <section>
-    {open && <><h2>Sharing links</h2>
-      <label>Link role <select value={role} onChange={e=>setRole(e.target.value)}>
-        {['viewer','commenter','editor'].map(r=><option key={r}>{r}</option>)}</select></label>
-      <button disabled={busy} onClick={()=>run(async()=>{const link=await request(path,'POST',{role}); setIssued(location.origin+'/#/join/'+link.token)})}>Create link</button>
-      {issued && <><input aria-label="New sharing link" readOnly value={issued} onFocus={e=>e.target.select()}/>
-        <button onClick={()=>navigator.clipboard.writeText(issued).catch(()=>setError('Select the link and copy it manually.'))}>Copy link</button></>}
-      <ul>{links.map(link=><li key={link.id}>{link.role} · {new Date(link.created_at).toLocaleString()} <button disabled={busy} onClick={()=>run(async()=>{await request(path+'/'+link.id,'DELETE');setIssued('')})}>Revoke</button></li>)}</ul>
-      {error && <p role="alert">{error}</p>}</>}
-  </section>
+  if(!open)return null
+  const current=issued?.role===role ? issued : undefined
+  const others=links.filter(link=>link.id!==current?.id)
+  async function change(linkId?:string){
+    setBusy(true);setError('');setCopied(false)
+    try{
+      if(linkId){
+        await request(path+'/'+linkId,'DELETE')
+        setLinks(rows=>rows.filter(l=>l.id!==linkId))
+        if(linkId===issued?.id)setIssued(undefined)
+      }else{
+        const link=await request(path,'POST',{role})
+        setIssued({id:link.id,role,url:location.origin+'/#/join/'+link.token})
+        setLinks(rows=>[...rows,{id:link.id,role,created_at:new Date().toISOString()}])
+      }
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  async function copy(url:string){
+    try{await navigator.clipboard.writeText(url);setCopied(true);setError('')}
+    catch{setError('Select the link and copy it manually.')}
+  }
+  return <Modal className="sharing" label="share-heading" close={close}>
+    <button className="share-close" aria-label="Close sharing" onClick={close}>×</button>
+    <h2 id="share-heading">Share “{title}”</h2>
+    <div id="link-role">Anyone with the link can</div>
+    <div className="share-roles" role="group" aria-labelledby="link-role">
+      {Object.entries(roles).map(([key,label])=><button key={key} disabled={busy}
+        aria-pressed={key===role} onClick={()=>{setRole(key);setCopied(false);setError('')}}>{label}</button>)}
+    </div>
+    <div className="link-label">Link</div>
+    {current ? <div className="copy-link">
+      <input aria-label="New sharing link" readOnly value={current.url} onFocus={e=>e.target.select()}/>
+      <button onClick={()=>copy(current.url)}>{copied?'Copied':'Copy'}</button>
+    </div> : <button className="issue-link" disabled={busy} onClick={()=>change()}>Create link</button>}
+    <p>Revoking removes access for everyone who joined with this link.</p>
+    {current && <div className="link-actions">
+      <button disabled={busy} className="quiet" onClick={()=>change()}>New link</button>
+      <button disabled={busy} className="revoke" onClick={()=>change(current.id)}>Revoke link</button>
+    </div>}
+    {others.length>0 && <div className="other-links">
+      <b>Other active links</b>
+      {others.map(link=><div key={link.id}>
+        <span>{link.role} · {new Date(link.created_at).toLocaleString()}</span>
+        <button className="revoke" disabled={busy} onClick={()=>change(link.id)}>Revoke link</button>
+      </div>)}
+    </div>}
+    {error && <p role="alert">{error}</p>}
+  </Modal>
 }

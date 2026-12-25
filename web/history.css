@@ -1,0 +1,29 @@
+.versions { padding:0; border:0; color:#1c2332; width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden }
+.versions[open] { display:flex; flex-direction:column }
+.versions-bar { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid #d8dfeb }
+.versions-bar h2 { margin:0 auto 0 0; font-size:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.versions button { padding:9px 16px; border-radius:9px; background:#315ad5; min-height:42px }
+.versions-bar button { flex:none; color:inherit; border:1px solid #d8dfeb; background:white }
+.versions-body { display:grid; grid-template-columns:clamp(255px,31.25vw,340px) minmax(0,1fr); flex:1; min-height:0 }
+.versions-menu,.version-page { overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain }
+.versions-menu { background:#f9fafc; border-right:1px solid #d9e0ea; padding:16px; display:flex; flex-direction:column; gap:14px }
+.versions-menu ul { list-style:none; margin:0; padding:0; display:grid; gap:12px }
+.versions-menu li button { width:100%; display:block; text-align:left; padding:10px; color:inherit; background:white; border:1px solid #d8dfeb; overflow-wrap:anywhere }
+.versions-menu li button:hover,.versions-bar button:hover { background:#f0f4ff }
+.versions-menu li button[aria-current] { background:#e6ecfc; border-color:#315ad5 }
+.versions-menu li span { display:block; padding:0; font-size:14px; color:#52617a; font-weight:400 }
+@media(min-width:701px){ .versions-menu ul { overflow:auto; min-height:72px } }
+.versions-menu input { margin:5px 0 0; padding:9px; font-size:16px; font-weight:400 }
+.version-page { padding:28px 34px }
+.preview-status { padding:10px 13px; border-radius:9px; color:#52617a; background:#edf0f5; font-size:15px }
+.version-page h1 { margin:26px 0 18px; font-size:25px }
+.version-page pre { white-space:pre-wrap; overflow-wrap:anywhere; font:18.5px/1.75 system-ui,sans-serif; margin:0 0 34px }
+@media(max-width:700px){
+ .versions-body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,36%) minmax(0,1fr) }
+ .versions-menu { display:block; border:0; border-bottom:1px solid #d8dfeb; padding:10px 15px }
+ .versions-menu form { margin-top:10px }
+ .versions-bar,.version-page { padding:14px 16px }
+ .versions-bar h2 { font-size:16px }
+ .version-page h1 { font-size:21px; margin:18px 0 10px }
+ .version-page pre { font-size:16px }
+}

@@ -30,7 +30,7 @@ async function disconnect(page){
   await page.evaluate(async()=>{await navigator.serviceWorker.ready})
   await writer.setOffline(true)
   await expect(page.getByText(/editor · Offline/)).toBeVisible()
-  await expect(page.getByText(/You’re offline. Keep typing/)).toBeVisible()
+  await expect(page.getByText(/You are offline. Keep editing/)).toBeVisible()
 }
 async function append(page,value){
   await content(page).click()
@@ -68,7 +68,7 @@ try {
     await saved(page)
     await disconnect(page)
     await append(page,' Offline '+scenario+'.')
-    await expect(page.getByText(/pending changes? on this device/)).toBeVisible()
+    await expect(page.locator('.save-state').filter({hasText:/[1-9]\d* pending/})).toBeVisible()
     await writer.close()
 
     await append(owner,' Online update.')
@@ -80,11 +80,11 @@ try {
     page=await startWriter(true)
     await page.getByRole('button',{name:title,exact:true}).click()
     await expect(content(page)).toContainText('Offline '+scenario+'.')
-    await expect(page.getByText(/pending changes? on this device/)).toBeVisible()
+    await expect(page.locator('.save-state').filter({hasText:/[1-9]\d* pending/})).toBeVisible()
     await writer.setOffline(false)
     if(scenario==='merge'){
       await saved(page)
-      await expect(page.getByText(/You’re offline. Keep typing/)).toHaveCount(0)
+      await expect(page.getByText(/You are offline. Keep editing/)).toHaveCount(0)
       for(const client of [page,owner]){
         await expect(content(client)).toContainText('Offline merge.')
         await expect(content(client)).toContainText('Online update.')
@@ -92,12 +92,12 @@ try {
       const checkpoint=await (await owner.request.post(path+'/versions',{headers,data:{label:'Merged'}})).json()
       const {text}=await (await owner.request.get(path+'/versions/'+checkpoint.id)).json()
       for(const fragment of ['Shared baseline.','Offline merge.','Online update.'])assert.equal(text.split(fragment).length,2)
-      await expect(page.getByText(/pending changes? on this device/)).toHaveCount(0)
+      await expect(page.locator('.save-state').filter({hasText:/[1-9]\d* pending/})).toHaveCount(0)
     }else{
       const recovery=page.locator('textarea[aria-label="Recovered text"]')
       await expect.poll(()=>recovery.evaluateAll(fields=>fields.map(f=>f.value))).toContain('Shared baseline. Offline '+scenario+'.')
       if(scenario==='downgrade'){
-        await expect(page.getByText('viewer · Saved')).toBeVisible()
+        await expect(page.locator('.role-pill[data-status=Saved]').filter({hasText:'viewer'})).toBeVisible()
         await expect(content(page)).not.toContainText('Offline downgrade.')
       }
       await expect(content(owner)).not.toContainText('Offline '+scenario+'.')

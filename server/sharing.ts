@@ -50,7 +50,7 @@ export function sharing(db: Pool, accounts: Accounts, changed: (user: string, do
       if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return res.sendStatus(404)
       const digest = createHash('sha256').update(token).digest()
       if (action === 'preview') {
-        const result = await db.query('SELECT d.title,l.role FROM share_links l JOIN documents d ON d.id=l.document_id WHERE token_hash=$1',[digest])
+        const result = await db.query('SELECT d.title,l.role,u.display_name AS owner FROM share_links l JOIN documents d ON d.id=l.document_id JOIN users u ON u.id=d.owner_id WHERE token_hash=$1',[digest])
         return result.rowCount ? res.json(result.rows[0]) : res.sendStatus(404)
       }
       const user = await auth.current(req.cookies.workspace)

@@ -5,10 +5,10 @@ import { Dashboard } from './Dashboard'
 import './style.css'
 
 function Workspace() {
-  const [invite,setInvite] = useState(location.hash.startsWith('#/join/'))
+  const [invite,setInvite] = useState(location.hash)
   const [documentId,setDocumentId] = useState<string>()
   useEffect(()=>{
-    const change=()=>setInvite(location.hash.startsWith('#/join/'))
+    const change=()=>setInvite(location.hash)
     window.addEventListener('hashchange',change)
     return ()=>window.removeEventListener('hashchange',change)
   },[])
@@ -37,6 +37,7 @@ function Workspace() {
         else localStorage.removeItem('folio-last-session')
         setActive(result.displayName)
         if (action !== 'load' || result.displayName) setName('')
+        return true
       } else {
         if(action==='join' && response.status===409 && result.error==='That name is signed in right now. Choose another name.')
           setFieldError('“'+displayName?.trim()+'” is signed in right now. Choose another name.')
@@ -64,6 +65,24 @@ function Workspace() {
   }, [session])
 
   const expired = useCallback(() => {localStorage.removeItem('folio-last-session');setActive(null)}, [])
+  const nameField=<>
+      <label htmlFor="name">Display name</label>
+      <input id="name" value={name} placeholder="Your name" autoComplete="nickname" required
+        aria-invalid={!!fieldError} aria-describedby={fieldError ? 'name-error' : undefined}
+        onChange={event => { setName(event.target.value); setFieldError(''); setError('') }} />
+      {fieldError && <p id="name-error" role="alert">{fieldError}</p>}
+  </>
+  if(invite.startsWith('#/join/'))return <section className="signin-card invitation">
+    <Invitation key={invite} token={invite.slice(7)} active={!!active} busy={busy || active===undefined}
+      canOpen={!!active || !!name.trim()} signIn={()=>session('join',name)}
+      joined={id=>{
+        history.replaceState(null,'',location.pathname)
+        setDocumentId(id);setInvite('')
+      }}>
+      {!active && active!==undefined && nameField}
+    </Invitation>
+    {error && <p role="alert">{error} <button onClick={()=>session('load')}>Try again</button></p>}
+  </section>
   return <section className={active ? 'workspace' : 'signin-card'}>
     <header>
     <div className="brand">
@@ -75,20 +94,13 @@ function Workspace() {
     </div>
     {active && <button className="quiet" disabled={busy} onClick={() => session('leave')}>Sign out</button>}
     </header>
-    {invite && <Invitation active={!!active} joined={id=>{
-      history.replaceState(null,'',location.pathname);setDocumentId(id);setInvite(false)
-    }}/>}
     {active === undefined ? (
       error ? <button onClick={() => session('load')}>Try again</button> : <p role="status">Opening your workspace…</p>
     ) : active ? <>
       <Dashboard key={active+(documentId ?? '')} initial={documentId} signOut={()=>session('leave')} name={active} onExpired={expired} />
     </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
       <h1>Join the workspace</h1>
-      <label htmlFor="name">Display name</label>
-      <input id="name" value={name} placeholder="Your name" autoComplete="nickname" required
-        aria-invalid={!!fieldError} aria-describedby={fieldError ? 'name-error' : undefined}
-        onChange={event => { setName(event.target.value); setFieldError(''); setError('') }} />
-      {fieldError && <p id="name-error" role="alert">{fieldError}</p>}
+      {nameField}
       <button disabled={busy || !name.trim()}>{busy ? 'Joining…' : 'Continue'}</button>
     </form>}
     {error && <p id="message" role="alert">{error}</p>}

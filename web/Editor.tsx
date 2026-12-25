@@ -3,6 +3,7 @@ import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
 import { acknowledge, isolate, readReplica, record } from './offline'
+import {offlineMarks} from './offlineMarks'
 import { Participants,type Participant } from './Participants'
 import { Sharing } from './Sharing'
 import { History } from './History'
@@ -76,7 +77,7 @@ function UndoExample(){
 }
 
 // Only smooth the badge. Sending edits and enabling version saves use the real sync state.
-function SaveBadge({status,role,editable}:{status:string,role:string,editable:boolean}){
+function SaveBadge({status,role,editable,pending}:{status:string,role:string,editable:boolean,pending:number}){
   const [typing,setTyping]=useState(false)
   useEffect(()=>{
     if(status==='Saved'){
@@ -86,7 +87,10 @@ function SaveBadge({status,role,editable}:{status:string,role:string,editable:bo
     setTyping(status==='Syncing')
   },[status])
   const label=status==='Saved' && typing ? 'Syncing' : status
-  return <div className="save-state" data-status={label} aria-live="polite"><span className={editable?'sr-label':''}>{role} · </span>{label}</div>
+  if(!editable && role && label==='Saved')return <div className="role-pill" data-status={label}>{role}</div>
+  return <div className="save-state" data-status={label} aria-live="polite">
+    <span className="sr-label">{role} · </span>{label}{label==='Offline' && editable && ' · '+pending+' pending'}
+  </div>
 }
 
 export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:EditorProps) {
@@ -117,6 +121,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   const [composer]=useState(()=>document.createElement('div'))
   const [selectedPassage,setSelectedPassage]=useState<Selection|null>(null)
   const [storageError,setStorageError]=useState(false)
+  const [rejected,setRejected]=useState(false)
   const [pendingCount,setPendingCount]=useState(0)
   const [people,setPeople] = useState<Participant[]>([])
   useEffect(()=>{
@@ -133,6 +138,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     manager.on('stack-item-added',updateUndo)
     manager.on('stack-item-popped',updateUndo)
     const permission = new Compartment()
+    const localMarks=new Compartment()
     const permissions = (write:boolean) => [
       EditorState.readOnly.of(!write),EditorView.editable.of(write),
       // Some keyboards report lowercase z with Shift held. Handle it before
@@ -162,7 +168,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       selectionPending=false
     }
     const view = new EditorView({parent:host.current!,extensions:[
-      commentWidget,permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
+      localMarks.of([]),commentWidget,permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
       EditorView.contentAttributes.of({'aria-label':'Document content',tabindex:'0'}),
       EditorView.domEventObservers({mousedown:event=>{if(event.button===0)dragging=true}}),
       EditorView.updateListener.of(update=>{
@@ -231,6 +237,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       if(value!=='owner')setPanel(previous=>previous==='share'?undefined:previous)
       writable = value==='owner' || value==='editor'
       setRole(value)
+      if(writable)setRejected(false)
       if(!value || value==='viewer')setSelectedPassage(null)
       view.dispatch({effects:permission.reconfigure(permissions(writable))})
     }
@@ -265,9 +272,15 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         if(ready && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'cursor',cursor:awareness.getLocalState()?.cursor ?? null}))
       },75)
     })
+    function disconnected(){
+      setStatus('Offline')
+      setPeople(previous=>previous.filter(p=>p.name===name))
+      if(!view.state.field(offlineMarks,false))view.dispatch({effects:localMarks.reconfigure(offlineMarks)})
+      retry=window.setTimeout(connect,1000)
+    }
     function connect() {
       if(stopped)return
-      if(!navigator.onLine){setStatus('Offline');retry=window.setTimeout(connect,1000);return}
+      if(!navigator.onLine){disconnected();return}
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/editor/'+id)
       ws.onopen=()=>ws.send(JSON.stringify({type:'hello',client:doc.clientID,account:name,marker:marker.current,vector:encode(Y.encodeStateVector(doc))}))
       ws.onmessage=e=>{
@@ -279,6 +292,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         if(m.type==='versions') refreshHistory(v=>v+1)
         if (m.type==='sync') {
           if(dirty && !['editor','owner'].includes(m.role)){restart(marker.current);return}
+          view.dispatch({effects:localMarks.reconfigure([])})
           access(m.role)
           const update=decode(m.update)
           Y.applyUpdate(doc,update,remote)
@@ -302,6 +316,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
             if(!stopped){setPendingCount(outstanding.size);if(ready && !dirty)setStatus('Saved')}
           }).catch(failed)
         } else if (m.type==='role' || m.type==='denied') {
+          if(m.type==='denied' && m.status===403)setRejected(true)
           if(dirty && !['editor','owner'].includes(m.role)){restart(marker.current);return}
           access(m.role || 'viewer')
           void persist(Y.encodeStateAsUpdate(doc)).catch(()=>{})
@@ -324,13 +339,13 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       }
       ws.onclose=e=>{
         if (stopped) return
-        ready=false;setPeople([])
+        ready=false
         if ([4001,4003,1008].includes(e.code)) {
-          access('');setStatus('Access ended')
+          setPeople([]);access('');setStatus('Access ended')
           if(e.code===4003)void isolate(name,id,marker.current).catch(failed)
           return
         }
-        setStatus('Offline'); retry=window.setTimeout(connect,1000)
+        disconnected()
       }
     }
     void readReplica(name,id).then(row=>{
@@ -374,7 +389,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
       <button className="drawer-toggle" aria-label="Show documents" aria-expanded={panel==='documents'} onClick={()=>toggle('documents')}>☰</button>
       <div className="editing-title" title={title}>{titleControl}</div>
       <Participants people={people}/>
-      <SaveBadge role={role} status={status} editable={editable}/>
+      <SaveBadge pending={pendingCount} role={role} status={status} editable={editable}/>
       <div className="editing-tools">
         {editable && <>
           <button aria-label="Undo" title="Undo (Ctrl or Cmd + Z)" aria-keyshortcuts="Control+Z Meta+Z" aria-description="Undo your last edit (Ctrl or Cmd + Z)"
@@ -390,28 +405,30 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
       </div>
     </div>
+    {status==='Offline' && !storageError && editable &&
+      <div className="offline-banner" role="status">You are offline. Keep editing. Changes sync when you reconnect.</div>}
+    {role==='viewer' && <div className="viewer-banner">You have view access. Ask the owner for edit or comment access.</div>}
     <div className="room-body">
       <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={()=>setPanel(undefined)}>{sidebar}</nav>
       <div className="writing-page">
         {feedback}
-        {status==='Offline' && !storageError && editable &&
-          <p className="offline-banner" role="status">You’re offline. Keep typing. Your changes stay on this device and sync when you reconnect with editing access.</p>}
-        {status==='Offline' && pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
         {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
         <h1>{title}</h1>
         <div className="editor" ref={host}/>
+        {rejected && <div className="edit-rejected" role="alert">403 · Edit rejected by the server</div>}
         {editable && canUndo && showExample && <UndoExample/>}
       </div>
-      {role && <aside hidden={!panel || panel==='documents'} className="room-panel" data-panel={panel}>
+      {role && <aside hidden={panel!=='comments'} className="room-panel" data-panel={panel}>
         <button className="quiet close-panel" aria-label="Close panel" onClick={()=>setPanel(undefined)}>×</button>
-        <div hidden={panel!=='comments'}>
-          <Discussions composer={composer} id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
-        </div>
-        <History id={id} role={role} revision={historyRevision} saved={status==='Saved'} open={panel==='history'}/>
-        {role==='owner' && <Sharing id={id} open={panel==='share'}/>}
+        <Discussions composer={composer} id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
       </aside>}
     </div>
-    <footer><span>Online: {people.map(p=>p.name).join(', ') || '–'}</span>
+    {role && panel==='history' && <History id={id} title={title} role={role} revision={historyRevision} saved={status==='Saved'} close={()=>setPanel(undefined)}/>}
+    {role==='owner' && <Sharing id={id} title={title} open={panel==='share'} close={()=>setPanel(undefined)}/>}
+    <footer>
+      {editable && status==='Offline' ? <div className="sync-stages" aria-label="Sync stages">
+        <span>Offline</span> → <span>Syncing</span> → <span>Saved</span>
+      </div> : <span>Online: {people.map(p=>p.name).join(', ') || '–'}</span>}
       <time dateTime={new Date(lastSaved).toISOString()}>Last saved {savedTime(lastSaved,now)}</time>
     </footer>
   </div>
