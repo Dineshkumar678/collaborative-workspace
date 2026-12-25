@@ -14,11 +14,11 @@ The toolbar, sidebar and dialogs share one editor session.
 
 | Surface | Behaviour |
 | --- | --- |
-| Dashboard | Show [all owned and joined documents](../backend/README.md#dashboard-list-size) once each. Search and paginate the results locally, ten per page. Use List for the full metadata view. Display the [most recently updated documents first](../backend/README.md#dashboard-ordering), preserving the server’s tie-breaking order. Show an empty state when the list is empty. Show effective role, owner, last edit and online participants from the [first REST response](../backend/README.md#first-dashboard-load). Share [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) across all rows. Each [presence update](../backend/README.md#dashboard-presence-updates) replaces only the matching document’s participant list. An empty list clears its avatars. On reconnect, let the [server rebuild subscriptions](../backend/README.md#dashboard-subscriptions) and refresh participant lists. The browser sends no document IDs to subscribe. Allow private creation, owner rename and confirmed owner deletion. Duplicate titles are valid |
+| Dashboard | Show [all owned and joined documents](../backend/README.md#dashboard-list-size) once each. Search and paginate the results locally, ten per page. Use List for the full metadata view. Display the [most recently updated documents first](../backend/README.md#dashboard-ordering), preserving the server’s tie-breaking order. Show an empty state when the list is empty. Show effective role, owner, last edit and online participants from the [first REST response](../backend/README.md#first-dashboard-load). Share [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) across all rows. A [presence change](../backend/README.md#dashboard-presence-updates) triggers a refresh of the authorized list. An empty list clears its avatars. On reconnect, let the [server rebuild subscriptions](../backend/README.md#dashboard-subscriptions) and refresh participant lists. The browser sends no document IDs to subscribe. Allow private creation, owner rename and confirmed owner deletion. Duplicate titles are valid |
 | Link entry | Preview the link role. Keep the intended destination through sign-in. Join once and open the document. Handle a revoked link without opening stale content |
 | Editor | CodeMirror 6 editing plain Markdown, named cursors, matching avatar colours, connection status, role badge and permitted actions |
 | Discussion panel | Select a passage, then choose Add comment to open the composer. Comments and replies are limited to 2,000 characters. Show the [author’s display name](../database/README.md#comment-authorship) and [posting time](../database/README.md#comment-timestamps) for each message. Show quoted text, resolved state and orphaned status. Follow the opening message with [oldest-first replies](../database/README.md#reply-display-order). Place late arrivals in ID order. Show Resolve on open threads according to [current permissions](../access/README.md#thread-resolution-permissions). Refresh controls when the role changes. Omit individual comment deletion controls |
-| History | Show “No versions yet” until the [first snapshot](../backend/README.md#first-version). Keep the editor content and save status independent of this empty state. Preview a version read-only without replacing the active document. Offer a labelled save when authorized and restore for Editor or Owner |
+| History | Show “No saved versions yet” until the [first snapshot](../backend/README.md#first-version). Keep the editor content and save status independent of this empty state. Preview a version read-only without replacing the active document. Offer a labelled save when authorized and restore for Editor or Owner |
 | Sharing | Owner selects Viewer, Commenter or Editor when creating a link. Show the URL for copying once. List each existing link with its fixed role and a Revoke action. Offer a new link for a different role |
 | Viewer | Keep text read-only. Allow reading comments, export and history. Hide mutating controls. Server enforcement still applies |
 
@@ -36,9 +36,9 @@ When [another tab renames a document](../backend/README.md#renames-in-other-tabs
 
 ### Deletion while editing
 
-Handle [document_deleted](../backend/README.md#deletion-in-an-open-editor) only for the matching document ID. Stop editing and synchronization on receipt and tell the user the owner deleted the document. If text is pending, preserve it in a separate local recovery draft and offer a way to copy it. Keep the draft accessible when leaving the editor. Dashboard tabs refresh their document lists as usual.
+[Deleting a document](../backend/README.md#deletion-in-an-open-editor) closes its editor connection with code `4003`. The client stops syncing and isolates pending changes. The dashboard refresh removes the inaccessible document.
 
-If the tab [missed the deletion event](../backend/README.md#missed-deletion-event), wait for a definitive access check before showing the generic unavailable message. When a local recovery draft exists, expand **Local recovery draft** to copy the text. A failed network request or expired session calls for retry or sign-in instead.
+If the tab [missed the closure](../backend/README.md#missed-deletion-event), reconnect checks the current grant. Expand **Local recovery draft** to copy pending text. A temporary network failure and an expired session have separate retry and sign-in paths.
 
 ### Relative edit times
 
@@ -54,9 +54,9 @@ Only show the empty dashboard after a successful response with no documents. For
 
 ### Dashboard list refresh
 
-[Keep rows stable during typing](../backend/README.md#dashboard-stability-during-editing). Preserve the fetched last edit timestamp and row order until a new list response succeeds. Live avatar changes leave the order intact.
+[Keep rows stable during typing](../backend/README.md#dashboard-stability-during-editing). Preserve the fetched last edit timestamp and row order until a new list response succeeds. A presence-triggered refresh can pick up a newer timestamp and reorder documents.
 
-Reuse the initial document list request on a [document access change notification](../backend/README.md#dashboard-membership-changes) and once after the server restores subscriptions on a [successful reconnect](../backend/README.md#dashboard-reconnect). Replace the rows with the authorized response. A lower role updates the badge and available actions. A lost grant removes the row if no access remains. A participant entering or leaving the editor only changes the avatars on that row.
+Reuse the initial document list request on a [document access change notification](../backend/README.md#dashboard-membership-changes) and once after the server restores subscriptions on a [successful reconnect](../backend/README.md#dashboard-reconnect). Replace the rows with the authorized response. A lower role updates the badge and available actions. A lost grant removes the row if no access remains. Joining and leaving an editor also trigger this request.
 
 ## State ownership
 
@@ -85,7 +85,7 @@ Create a Markdown download in the browser from the current local text using a Bl
 
 ### Presence and feedback
 
-Throttle outgoing cursor changes to about 50–100 ms, sending the latest position and a final update when movement stops. A debounce alone can hide continuous movement. Use relative positions so remote inserts do not displace the cursor from its intended text.
+Throttle outgoing cursor changes to about 75 ms, sending the latest position and a final update when movement stops. A debounce alone can hide continuous movement. Use relative positions so remote inserts do not displace the cursor from its intended text.
 
 | State | What the user should understand |
 | --- | --- |

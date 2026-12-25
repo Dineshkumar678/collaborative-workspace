@@ -55,7 +55,7 @@ A failure prevents that process from listening. Earlier commits survive. Changes
 
 ## Target relationships
 
-All eight table designs are agreed. The sections below describe the target schema. The first four are implemented.
+All eight application tables are implemented. [The migration map](../../ARCHITECTURE.md#database) lists the six migrations that create them. The runner also maintains `schema_migrations`.
 
 ```text
 users ──owns─────────────< documents ──< share_links ──< document_access >── users
@@ -255,7 +255,7 @@ Evaluate the anchors once the document has loaded. Reevaluate after relevant edi
 
 If Priya comments on CD in ABCDE, deleting C leaves the highlight on D. Deleting D as well marks the thread orphaned. Preserve the original quote CD, every message and the existing `is_resolved` value. An orphaned discussion can still be open.
 
-**Open edge case.** A complete replacement may leave a nonempty range between anchors. A changed quote alone also cannot distinguish partial edits from full replacement. The exact detection rule for that case remains open.
+**Replacement limitation.** The [editor](../../web/Editor.tsx) uses association 0 at the start and −1 at the end. If the anchors no longer resolve to a nonempty range in the document, the thread becomes orphaned. A nonempty range alone cannot prove that every original character survived a replacement.
 
 ### Thread starter
 

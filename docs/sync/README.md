@@ -30,7 +30,7 @@ Reapplying the same update has no additional effect on the document. This is ide
 ## From a keystroke to Saved
 
 1. CodeMirror edits a shared Y.Text. Apply edits optimistically and persist local state in IndexedDB under the account and document. Hold an explicit notion of pending local changes.
-2. Send incremental binary updates by WebSocket. Check the session, latest restoration and current permission before committing. Validate that only the intended text is being changed.
+2. Send incremental Yjs updates encoded in base64 over the editor socket. The server checks the restoration marker at handshake. For each text update it verifies the session, checks the current role and decodes the update before persistence.
 3. Persist accepted bytes and touch documents.updated_at in the same transaction. Broadcast committed changes and acknowledge the origin. A failed transaction must not leak a change through a cached live document.
 4. Indicate Saved only when pending local work is durably acknowledged. Applying a remote update must not enqueue it as a new local edit.
 
@@ -43,7 +43,7 @@ Reopen the socket after timeouts, connection loss or instance restarts. The edit
 | Current state | Action |
 | --- | --- |
 | Session expired | Pause sync, preserve pending work and require the correct user to return |
-| Document deleted or access lost | Stop sync and keep a copyable local draft. A live [deletion event](../backend/README.md#deletion-in-an-open-editor) identifies the cause. A client that missed it must recheck access before uploading anything. If the document is confirmed unavailable, use the [generic message](../backend/README.md#missed-deletion-event) |
+| Document deleted or access lost | Stop syncing after [close code 4003](../backend/README.md#deletion-in-an-open-editor). Keep pending text in a copyable local draft. An offline browser [rechecks access](../backend/README.md#missed-deletion-event) on reconnect |
 | Now Viewer or Commenter | Preserve the draft. Open a clean read-only text replica if still permitted |
 | Latest restore ID changed | Isolate the stale replica and any unsent draft. Load the restored head. Never automatically replay stale edits |
 | Still allowed, same restore ID | Exchange missing Yjs state both ways, persist and acknowledge. Return to Saved when pending work clears |

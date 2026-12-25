@@ -31,7 +31,7 @@ flowchart LR
 | Responsibility | Implementation | Design choice |
 | --- | --- | --- |
 | Session | [accounts.ts](server/accounts.ts), [postgres.ts](server/postgres.ts) | One active claim per normalized display name. PostgreSQL stores the token digest and expiry. The browser receives an HttpOnly cookie |
-| Dashboard | [Dashboard.tsx](web/Dashboard.tsx), [documents.ts](server/documents.ts), [dashboardEvents.ts](server/dashboardEvents.ts) | One authorized summary list. The browser filters and paginates ten at a time. Presence updates arrive on `/api/dashboard` |
+| Dashboard | [Dashboard.tsx](web/Dashboard.tsx), [documents.ts](server/documents.ts), [dashboardEvents.ts](server/dashboardEvents.ts) | One authorized summary list. The browser filters and paginates ten at a time. `/api/dashboard` signals changes. The client refreshes participants through `GET /api/documents` |
 | Page previews | [versions.ts](server/versions.ts) | Grid requests up to ten access-checked previews for its current page. Each reconstructs saved text and returns an excerpt. List view avoids that work |
 | Sharing | [sharing.ts](server/sharing.ts), [Sharing.tsx](web/Sharing.tsx) | Independent links grant fixed roles. The server authorizes list, issue and revoke operations for the owner |
 | Editor | [Editor.tsx](web/Editor.tsx), [editor.ts](server/editor.ts) | CodeMirror binds to Yjs. Each open document uses `/api/editor/:id` for sync, cursors and role changes |

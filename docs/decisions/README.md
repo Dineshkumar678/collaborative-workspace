@@ -26,7 +26,7 @@ See [infrastructure](../infrastructure/README.md) and the [test plan](../testing
 | 009 | Keep cursors and presence in memory | Avoid durable writes for transient events. Heartbeats and explicit disconnect handling are needed |
 | 010 | Throttle cursor updates and use relative positions | Deliver regular movement while limiting traffic. Pure debouncing can hide continuous motion |
 | 011 | Personal, session-only undo and browser Markdown export | Preserve others' edits and include local unsynced work in downloads. No cross-session undo |
-| 012 | Anchored discussions with retained quotes | Preserve the thread after full deletion. Decide the exact replacement and boundary rules before coding |
+| 012 | Anchored discussions with retained quotes | Preserve the thread after full deletion. See [anchor behavior and replacement limits](../database/README.md#orphaned-threads). |
 
 See [frontend](../frontend/README.md) and the [worked concurrent edit](../sync/README.md#why-use-yjs).
 
@@ -37,7 +37,7 @@ See [frontend](../frontend/README.md) and the [worked concurrent edit](../sync/R
 | 013 | One active session per normalized display name | Keep session fields on the account. A released display name can be reclaimed by anyone |
 | 014 | Target UUIDv7 account IDs and expression-based name uniqueness | Preserve spelling and avoid storing a normalized-name column. The earlier digest-based lookup has been replaced |
 | 015 | Private creation, duplicate titles, owner-only rename and confirmed hard deletion | IDs identify documents. No recycle bin. Update last edit in the content transaction |
-| 016 | Store only the digest of a random sharing token, show the raw link once | A later copy requires generating another link. Allow multiple independent links per role |
+| 016 | Store only the digest of a random sharing token, show the raw link once | After the browser loses the raw URL, copying requires a new link. Allow multiple independent links per role |
 | 017 | One grant per user and link, PostgreSQL enum precedence | Keep the highest surviving role without duplicating role data. Owner is separate |
 | 018 | Hard-delete revoked links and cascade to grants only | Remaining grants provide fallback. No individual removal, blocklist or link history |
 | 019 | Query PostgreSQL for current permissions on writes | Simpler revocation handling than invalidating a cache. Accept the database round trips |
@@ -50,7 +50,7 @@ See [sharing scenarios](../access/README.md) and [database constraints](../datab
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
 | 021 | Persist incremental binary edits with BIGINT identity and an index on (document_id, id) | Avoid rewriting the full document on each edit. No individual edit audit |
-| 022 | Reuse full-state history snapshots for compaction | Save after 30 seconds idle or on demand. A continuous-edit fallback prevents unlimited pending rows. Its threshold remains open |
+| 022 | Reuse full-state history snapshots for compaction | Save after 30 seconds idle or on demand. A continuous-edit fallback prevents unlimited pending rows. The fallback is 1,000 accepted updates |
 | 023 | Save and prune in one coordinated transaction | Rollback retains updates. Omit last_update_id. Every writer needs the same locking rule |
 | 024 | Use BIGINT identity for versions, display time and optional label | Avoid per-document counters. Validate scope and authorization regardless of ID predictability |
 | 025 | Derive version type from label and restore source | Require a nonblank manual label. Record who manually saved or restored. Automatic saves have no individual actor |
@@ -88,8 +88,8 @@ See [sync and restore](../sync/README.md). If a choice changes, record what repl
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
 | 047 | Include [online participants in the first document list response](../backend/README.md#first-dashboard-load). Use WebSocket for live changes | The dashboard can show names immediately. The server combines authorized document metadata with in-memory presence and must refresh it on subscription and reconnect |
-| 048 | Send the [complete participant list for the affected document](../backend/README.md#dashboard-presence-updates) when someone joins or leaves | We expect few collaborators per document. Replacing one list keeps the browser logic simple and lets a fresh update correct a missed change. The payload grows with the room size |
-| 049 | Use [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) and route presence updates by document ID | One heartbeat and reconnect loop per tab reduces connection overhead. A disconnect pauses all live presence in that tab until it reconnects |
+| 048 | [Refresh presence through the authorized document list](../backend/README.md#dashboard-presence-updates) | The implementation uses a generic refresh signal in place of the originally proposed per-document payload. This costs a list request but reuses authorization and deduplication |
+| 049 | Use [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) and refetch the authorized list on change | One heartbeat and reconnect loop per tab reduces connection overhead. A disconnect pauses all live presence in that tab until it reconnects |
 | 050 | [Server-managed dashboard subscriptions](../backend/README.md#dashboard-subscriptions) cover the authenticated user’s owned and joined documents | Rebuild from current database permissions on connect and reconnect. This can repeat the REST access lookup, but the browser needs no subscription list or resubscription logic |
 | 051 | [Notify affected dashboard tabs over WebSocket and refetch the REST list](../backend/README.md#dashboard-membership-changes) when document membership or the effective role changes | Infrequent changes justify a full request per affected tab. This reuses the initial list query and avoids separate client logic for adding, updating and removing rows |
 | 052 | [Refetch the document list once after a successful dashboard reconnect](../backend/README.md#dashboard-reconnect) when the server has restored subscriptions | Reuse the same REST request for initial load, access changes and recovery. One extra request per reconnect repairs missed changes even when no further notifications arrive |
@@ -113,8 +113,8 @@ See [sync and restore](../sync/README.md). If a choice changes, record what repl
 
 | ID | Decision | Reason and trade-off |
 | --- | --- | --- |
-| 058 | [Send document_deleted to connected editors](../backend/README.md#deletion-in-an-open-editor) after commit. Keep documents_changed for dashboard tabs | Editors can stop writing immediately on receipt and explain why. Preserve unsynced work in a local recovery draft. A disconnected client may miss the event |
-| 059 | [Use a generic unavailable message on reconnect](../backend/README.md#missed-deletion-event) when access is confirmed lost and the cause is unknown | Hard deletion requires no extra history. Preserve pending text in a copyable local draft and stop sync. Reserve the specific deletion message for a confirmed deletion event |
+| 058 | [Close the matching editor socket on deletion](../backend/README.md#deletion-in-an-open-editor) and send `documents_changed` to dashboard tabs | Close code 4003 stops synchronization. Preserve pending changes in a local draft |
+| 059 | [Recheck access on reconnect](../backend/README.md#missed-deletion-event) | A missing document and a revoked final grant both end access. Isolate unsynced text without replaying it |
 
 ## Sharing API
 

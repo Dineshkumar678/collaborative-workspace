@@ -2,6 +2,8 @@
 
 [Handbook](../README.md) · [Decision log](../decisions/README.md) · [Verification](../testing/README.md)
 
+Earlier entries describe the project at that point in time. See the [architecture guide](../../ARCHITECTURE.md) for current behavior.
+
 ## Recorded milestones
 
 | Milestone | Evidence and scope |
@@ -165,3 +167,7 @@ Selecting a passage reveals a comment button while preserving ordinary copying. 
 Commit `68c1135` shipped the document grid, shared theme, logo and offline fonts to the public demo. A fresh GitHub clone of that commit passed the build, three Node tests, migrations, smoke and collaboration checks, 21 Chrome tests, four offline restart scenarios and the screen guide checks. The local run used standalone Compose v2 with the classic builder because Buildx was absent. A stop and restart retained the sample document and six migration records.
 
 The host Node.js server also passed the health and session smoke checks using a separate PostgreSQL 16 container and a dedicated database owner. Native installation of the PostgreSQL server was not exercised.
+
+## Submission documentation review
+
+Mapped the five assignment features to review steps in the [public README](../../README.md#what-to-review). Updated the AI disclosure, dashboard notifications, deletion and recovery behavior, database schema status and checkpoint rules to match the implementation.

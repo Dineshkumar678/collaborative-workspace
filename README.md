@@ -2,11 +2,21 @@
 
 [Open the live workspace](https://folio-1047559536788.asia-south1.run.app) · [Local setup](SETUP.md) · [Architecture](ARCHITECTURE.md) · [Testing guide](TESTING.md)
 
-Folio is a collaborative Markdown workspace. Two people can edit the same document, discuss a passage, restore an earlier version and keep writing through a network outage.
+Folio is a collaborative Markdown workspace. Collaborators can edit the same document, discuss a passage, restore an earlier version and keep writing through a network outage.
 
 **Use sample data only.** This demo uses a display name as its only credential. After sign-out or a 12-hour session expiry, anyone who enters the same name can resume that account. Use a unique test name and keep invitation links private.
 
 ![Two collaborators discussing a selected passage in Folio](docs/screenshots/editor.png)
+
+## What to review
+
+| Feature | Where to try it | How it works |
+| --- | --- | --- |
+| Real-time collaboration | Open one document in two profiles. Type and undo in either profile | [Yjs updates and WebSockets](ARCHITECTURE.md#from-keystroke-to-durable-edit) |
+| Comments and discussions | Select text, click the comment icon, reply and resolve | [Anchors, quotes and orphaned threads](docs/frontend/README.md#screen-4--comments) |
+| Role-based sharing | Create separate View, Comment and Edit links. Revoke one while the guest is connected | [Server-side checks and role precedence](docs/access/README.md#roles) |
+| Version history | Save a named version, edit again and preview the earlier text | [Snapshots and restoration](ARCHITECTURE.md#version-history-and-compaction) |
+| Offline synchronization | Disconnect one editor, edit in both profiles and reconnect | [Offline merge and recovery walkthrough](TESTING.md#offline-merge-and-recovery) |
 
 ## Run locally
 
@@ -34,13 +44,17 @@ Open [Folio on port 8080](http://127.0.0.1:8080). Compose builds the app, starts
 
 Each document starts private. The owner can issue separate Viewer, Commenter and Editor links. A Viewer can read, export and inspect history. A Commenter can also discuss passages and resolve their own threads. An Editor can also change text, resolve any thread, save versions and restore. Only the owner manages links, renames or deletes the document.
 
-The server checks PostgreSQL for the highest active grant. Share shows who joined each link. Revoking a link removes its grants. Someone with another valid link keeps the remaining access.
+The server checks ownership and reads the highest remaining grant from PostgreSQL. It rechecks the session and write permission for each editor update. Hiding controls in the browser is only a usability aid. Share shows who joined each link. Revoking a link removes its grants. Someone with another valid link keeps the remaining access.
+
+## Persistence and version history
+
+PostgreSQL stores document metadata, sharing grants, discussions and accepted text changes. The server can rebuild a document from the latest full Yjs snapshot and subsequent updates. Automatic snapshots run after 30 seconds of inactivity with pending changes or after 1,000 accepted updates during continuous editing. Editors and owners can also save a named version. Restoring appends a new version, preserving the previous saved state.
 
 ## Sync, offline edits and conflicts
 
 - **Live edits.** CodeMirror edits a Yjs shared text. WebSockets carry incremental updates. The server checks access, stores accepted changes in PostgreSQL and acknowledges them. Each writer’s undo history covers their own edits in the current editing session.
 - **Offline work.** Open a document online first. A service worker caches the interface and IndexedDB stores the local replica and pending edit IDs. Reopen it in the same browser profile and origin while the session is valid. Text editing and Markdown export work offline. Comments, sharing and versions require a connection. Clearing site data can erase unsynced changes.
-- **Reconnect.** The server checks the session, role and latest restore ID. Yjs state vectors help both replicas exchange missing updates. Receiving the same update twice has no additional effect. Acknowledgements clear the corresponding pending edits.
+- **Reconnect.** The server checks the session, role and latest restore ID. Yjs state vectors identify missing insertions. Updates also carry deletion information, since deleting text alone does not advance an insertion clock. Reapplying the same update leaves the text unchanged. Acknowledgements clear the corresponding pending edits.
 - **Conflicts.** If the starting text is `ABCDE`, one person inserts `X` after `A` and another deletes `D` offline, both copies converge to `AXBCE`. Stable item IDs keep the deletion attached to the intended text. Simultaneous insertions both survive in a deterministic order. Writers may still need to edit the resulting wording.
 - **Recovery.** If editing access is lost or a restore supersedes pending work, Folio isolates the unsynced text in a copyable local recovery draft. It does not automatically overwrite the restored document.
 
@@ -52,6 +66,9 @@ Follow the [two-browser walkthrough and automated checks](TESTING.md). The [CI w
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex helped interpret the brief, compare architecture choices and work through examples of concurrent edits and access changes. Codex helped implement the React and Express application, SQL migrations, Yjs synchronization, IndexedDB recovery, interface and deployment tooling. It also helped write documentation and automated tests for duplicate sign-ins, permission changes, restoration and offline merging. Those checks made it possible to repeat the same scenarios locally and in CI.
+| Tool | How it was used | How it helped |
+| --- | --- | --- |
+| OpenAI ChatGPT | Interpreted the brief, compared architecture choices and worked through concurrent edits, deletion and permission changes | Turned ambiguous cases into concrete examples and expected outcomes for testing |
+| OpenAI Codex | Implemented and refined React, Express, SQL migrations, Yjs sync, IndexedDB recovery and deployment tooling. Wrote tests and documentation, ran the application from a fresh clone and checked the live release | Made two-browser tests repeatable, caught mobile layout and setup problems, and verified that offline drafts survive restarts and permission changes |
 
 [Project handbook](docs/README.md) · [Decision history](docs/decisions/README.md) · [Work log](docs/log/README.md)

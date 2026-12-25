@@ -9,7 +9,7 @@ The original Sengar Consultancy email requests live collaboration, discussions, 
 - Submit source and reproducible setup instructions. The original brief specified two days.
 - The follow-up allows a free stack and open-source collaboration libraries, including Yjs or Automerge. The server must enforce roles and persist data.
 - A live deployment is a plus. A repository with Docker and clear instructions is sufficient. The [public demo](https://folio-1047559536788.asia-south1.run.app) and [local setup](../../SETUP.md) are available. Reviewers can [browse the source](https://github.com/Dineshkumar678/collaborative-workspace) without signing in.
-- Explain synchronization, offline changes and conflict handling in the submission README. Disclose AI tools, how they were used and what they helped with. Update the existing [AI disclosure](../../README.md#ai-assistance) when the code changes.
+- The README explains [synchronization, offline changes and conflict handling](../../README.md#sync-offline-edits-and-conflicts). Its [AI disclosure](../../README.md#ai-assistance) names each tool, its use and its contribution. See also the [Docker setup](../../SETUP.md) and [feature checklist](../../README.md#what-to-review).
 
 ## Screen guide checklist
 

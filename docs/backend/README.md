@@ -46,13 +46,13 @@ These are responsibilities within one service. See [server/main.ts](../../server
 
 ## First dashboard load
 
-**Agreed · decision 047 · screen 2.** The first REST response includes document summaries and a snapshot of who is online in each document. WebSocket carries subsequent presence changes. The list route is implemented. Until editor rooms are introduced, every summary has an empty `onlineUsers` array.
+The dashboard socket sends `ready` after subscription. The browser then requests `GET /api/documents`. A 1.5-second fallback starts the request if the socket is slow. The response includes an `onlineUsers` array per document.
 
 1. Authenticate the session. Query PostgreSQL for the documents the user owns or has joined. Return one row per document with its ID, title, owner, last edit and effective role. Exclude document text.
 2. For each authorized document, attach the current participant list from the in-memory room. Count each person once across tabs. Viewing the dashboard does not add the viewer to an editor room.
-3. Send the combined result so the dashboard can display names before the socket connects. On subscription and reconnect, recheck access and send fresh presence to cover changes since the HTTP snapshot.
+3. Return the authorized rows. Refresh on each socket notification so missed changes are reconciled.
 
-For example, Dinesh sees Priya editing “Q1 Plan” in the first response. If Rahul joins before Dinesh’s subscription is active, the refresh must include both Priya and Rahul. Stop sending presence for documents the user can no longer access.
+For example, if Rahul joins while Priya is editing, the next authorized list response includes both names.
 
 ### Initial list errors
 
@@ -76,7 +76,7 @@ For example, Priya edits “Budget Report” after Dinesh edits “Meeting Notes
 
 **Agreed · decision 071 · screen 2.** Each saved content edit still updates `documents.updated_at` in PostgreSQL. Continue sending edits to the editor room. For ordinary typing, skip dashboard timestamp events, `documents_changed` notifications and list requests.
 
-Keep the last fetched timestamp and row order until the next successful `GET /api/documents`. [Presence updates](#dashboard-presence-updates) still change avatars immediately. [List changes](#dashboard-membership-changes) such as a rename, deletion or change of access and [successful reconnects](#dashboard-reconnect) still trigger the existing refresh flow. A refresh picks up any edits saved since the previous request.
+Keep the last fetched timestamp and row order until the next successful `GET /api/documents`. A refresh after a participant change, rename, deletion, access change or reconnect also picks up saved edits.
 
 ### Last edit timestamp
 
@@ -84,39 +84,35 @@ Keep the last fetched timestamp and row order until the next successful `GET /ap
 
 ### Dashboard presence updates
 
-**Agreed · decision 048.** When a participant joins or leaves, send authorized dashboard subscribers the affected document ID and its complete current participant list. The browser replaces that document’s list. Leave other dashboard rows unchanged.
+[The editor](../../server/editor.ts) broadcasts cursor and participant data to its room. On join or departure the dashboard socket sends a generic `documents_changed` message. [The browser](../../web/useDashboardEvents.ts) refetches the complete authorized list. Each account appears once per document even when several tabs are open.
 
-For example, D1 shows Priya and Rahul. Alex joins, so D1’s update contains Priya, Rahul and Alex. If Rahul leaves, the next update contains Priya and Alex. A browser that missed Alex’s arrival can recover from that second update alone. Send an empty list when the last participant leaves. On reconnect, refresh all authorized lists even if no one else joins or leaves.
-
-Count a person once across editor tabs. Publish a join on their first connection and a departure when their last connection closes. Keep dashboard subscriptions separate from editor participation. Stop sending a document’s presence when access is lost.
-
-With small rooms, sending the whole list saves the browser from tracking individual join and leave events. The payload grows with the room size. Text changes still use incremental Yjs updates.
+This reuses the list endpoint at the cost of an extra request on participant changes. The editor still sends text updates incrementally.
 
 ### Dashboard connections
 
-**Agreed · decision 049.** Open one authenticated WebSocket per dashboard tab. Ten document rows in that tab share the same connection. A second dashboard tab has its own connection. Route each [participant list](#dashboard-presence-updates) by document ID. The dashboard observer does not join any editor room.
+Each mounted dashboard opens one authenticated WebSocket, including while its editor is open. A second tab opens another dashboard connection. Viewing the list does not join any editor room.
 
 One heartbeat and one reconnect loop per tab reduce connection overhead. If the socket drops, live presence pauses for that entire tab. On reconnect, recheck access, rebuild the subscriptions and refresh the participant lists. Closing a tab removes only its own subscriptions. This decision covers dashboard presence. Editor connections are a separate concern.
 
 ### Dashboard subscriptions
 
-**Agreed · decision 050.** The server chooses which documents send presence updates to each authenticated dashboard tab. On connect and reconnect, reuse the document list’s ownership and joined-link query to determine current access in PostgreSQL. Subscribe the socket once per accessible document, even when several links grant access. Refresh the participant lists. The browser sends no subscription list.
+[The dashboard server](../../server/dashboardEvents.ts) builds a set of document IDs from PostgreSQL when the tab connects. It uses this set to route refresh notifications. The browser sends no subscription list.
 
-If Dinesh owns D1, joined D2 and has no access to D3, his tab receives updates for D1 and D2. Revoking one D2 link leaves the subscription active if another grant survives. After the last grant disappears, stop D2 updates on all his dashboard tabs. A reconnect must rebuild from current access, including changes made while offline.
+This set is a routing hint. After revocation a tab may still receive a generic refresh signal until reconnect. The signal contains no document ID, names or content. Every REST refresh filters the list using current grants.
 
 This keeps recovery simple for the browser. The initial REST request and WebSocket connection may each require an access query. Dashboard subscriptions never grant write access or make someone an editor-room participant.
 
 ### Dashboard membership changes
 
-**Agreed · decision 051.** Use a small WebSocket notification followed by a REST list refresh. This reuses the [first dashboard load](#first-dashboard-load) for infrequent changes to the set of documents or a user's effective role. Each affected dashboard tab makes a list request. The dashboard currently handles creation, rename and deletion. Sharing events will use the same flow.
+Creation, renaming, deletion, joining and revocation use the same refresh path as presence changes.
 
-1. After a change commits, update affected users' server-managed subscriptions. Stop sending presence and content for any document they can no longer access. Continue enforcing current permissions independently of the dashboard refresh.
+1. After the change commits, identify affected tabs using the initiating user and tracked document IDs.
 2. Notify their connected dashboard tabs with a small event such as `{"type":"documents_changed"}`. The notification does not need a document title, ID or content.
 3. Each affected tab calls `GET /api/documents` and replaces its list with the authorized result. This covers creation, joining, role changes, losing the last grant, [renaming](#renames-in-other-tabs) and document deletion.
 
 For example, Dinesh joins “Budget Report” in tab 2. Tab 1 receives the notification and shows the newly joined document after the REST refresh. If an Editor grant is later revoked while a Viewer grant remains, the next refresh shows Viewer. Revoking the last grant removes that row.
 
-An existing member opening or leaving an editor changes [presence](#dashboard-presence-updates) only. Keep those updates on WebSocket without a list refetch.
+A participant entering or leaving the editor also triggers a list refresh. Typing and cursor movement alone do not.
 
 ### Dashboard reconnect
 
@@ -124,7 +120,7 @@ An existing member opening or leaving an editor changes [presence](#dashboard-pr
 
 For example, Dinesh loses Editor access to “Budget Report” while disconnected. If a Viewer grant survives, the refreshed row shows Viewer. If all grants disappear, the row disappears too. This happens even if the tab never receives another change notification.
 
-Failed socket attempts do not trigger list requests. The first connection on page load already has an initial REST request. This extra refresh applies to successful reconnections. Rechecking permissions on the server remains mandatory regardless of what the dashboard shows.
+The dashboard retries with exponential backoff from one second to 30 seconds plus up to 300 ms of jitter. A successful `ready` resets the delay and refreshes the list. The separate editor socket retries transient failures after one second.
 
 ## Dashboard event implementation
 
@@ -172,19 +168,17 @@ If Dinesh renames “Untitled document” to “Budget Report”, Rahul sees the
 
 ## Deletion in an open editor
 
-**Agreed · decision 058 · screens 2 and 3.** After the owner confirms deletion, the server checks ownership and [deletes the document and its dependent rows](../database/README.md#discussion-cleanup). A rejected or rolled-back deletion sends no notification.
+After an owner confirms deletion, PostgreSQL [removes dependent rows](../database/README.md#discussion-cleanup). The server closes sockets in that document’s editor room with code `4003` and reason `Document deleted`. The dashboard receives `documents_changed` and fetches its authorized list.
 
-After commit, reject further document reads and writes, including late socket edits. Send `document_deleted` with the document ID to connected editor tabs for that document before releasing the room. The event contains no document content. Dashboard tabs continue to use [documents_changed and the REST list refresh](#dashboard-membership-changes).
-
-On receipt, the matching editor stops editing and synchronization immediately and shows “The owner deleted this document.” Preserve any pending local work in a [recovery draft](../sync/README.md#reconnect-decision-tree) before clearing the editor. An unrelated editor stays open. Server enforcement applies even if the event never arrives.
+The editor stops syncing and reports `Access ended` if still mounted. The refreshed list removes the document. IndexedDB reconciliation preserves pending text as a [local recovery draft](../sync/README.md#reconnect-decision-tree).
 
 ### Missed deletion event
 
-**Agreed · decision 059 · screens 3 and 9.** When reconnecting, authenticate and recheck the document before uploading any pending edits. If the server confirms the document is unavailable and the client missed the deletion event, say “This document is no longer available. It may have been deleted or your access may have changed.” Keep no deletion history solely to distinguish those causes.
+On reconnect the server checks document access before exchanging text. A deleted document and a lost final grant both produce close code `4003`. The client does not need deletion history to recover pending work.
 
 Stop synchronization and retain pending edits in a [local recovery draft](../sync/README.md#reconnect-decision-tree) for copying. Never automatically replay them into an unavailable document. If a user still has read access after a downgrade, keep the draft separate from the authorized read-only copy.
 
-Network failures and expired sessions leave access uncertain. Preserve the local work and retry or request sign-in as appropriate. The explicit [live deletion message](#deletion-in-an-open-editor) still applies when the editor receives the event.
+Transient connection failures trigger a retry. An expired session requires sign-in.
 
 ## Sharing link roles
 
