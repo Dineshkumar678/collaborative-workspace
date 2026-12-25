@@ -217,3 +217,7 @@ GET /api/documents/:id/versions lists versions newest first. POST creates a labe
 ### Link membership
 
 Owner-only `GET /api/documents/:id/links` returns each active link’s ID, role, creation time and a sorted `members` array of display names. Left joins keep unused links visible with an empty array. The primary key on `document_access` counts each account once per link. Previewing an invitation does not grant access. Revoking one link leaves other grants intact.
+
+### Document card previews
+
+`GET /api/documents/:id/preview` uses the same authenticated access check as version history. It rebuilds the saved Yjs state from the latest snapshot and remaining updates and returns up to 2,400 UTF-16 code units of plain text. The response uses private, no-store caching. No thumbnails or additional document copies are persisted. This trades some server work per visible card for a simpler database. Each dashboard page contains at most ten cards.

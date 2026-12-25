@@ -1,3 +1,5 @@
+import '@fontsource-variable/dm-sans'
+import {Brand} from './Brand'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Invitation } from './Sharing'
@@ -73,6 +75,7 @@ function Workspace() {
       {fieldError && <p id="name-error" role="alert">{fieldError}</p>}
   </>
   if(invite.startsWith('#/join/'))return <section className="signin-card invitation">
+    <Brand/>
     <Invitation key={invite} token={invite.slice(7)} active={!!active} busy={busy || active===undefined}
       canOpen={!!active || !!name.trim()} signIn={()=>session('join',name)}
       joined={id=>{
@@ -85,13 +88,7 @@ function Workspace() {
   </section>
   return <section className={active ? 'workspace' : 'signin-card'}>
     <header>
-    <div className="brand">
-      <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
-        <rect y="6" x="2" width="19" height="24" rx="4" fill="#abbfff" transform="rotate(-9 11 18)"/>
-        <rect x="8" y="1" width="21" height="26" rx="4" fill="#3159df"/>
-        <path d="M13 9H24 M13 14H21 M13 19H18" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-      </svg>Folio
-    </div>
+    <Brand/>
     {active && <button className="quiet" disabled={busy} onClick={() => session('leave')}>Sign out</button>}
     </header>
     {active === undefined ? (

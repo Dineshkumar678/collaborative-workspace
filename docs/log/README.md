@@ -189,3 +189,11 @@ Selecting a passage reveals a comment button while preserving ordinary copying. 
 - Added per-link member names, counts and colored initials to Share using existing access grants. No database migration was needed.
 
 - Made posting times visible on comments and replies using the existing timestamp returned by the discussion API.
+
+- Previewed a teal, ivory and mint palette with gold dashboard accents, role colors, hover and press feedback, and reduced-motion support using CSS.
+
+- Grouped the inline title field and Save and Cancel icons inside one rounded border. Focus stays visible within the scrollable sidebar.
+
+- Added responsive document cards, saved text previews and a remembered Grid/List switch. Kept the existing last-edited timestamp and owner-only actions.
+
+- Standardized text and controls on self-hosted DM Sans, added the Folio mark and wordmark, and checked the offline asset cache.

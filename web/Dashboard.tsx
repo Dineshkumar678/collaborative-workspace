@@ -1,3 +1,4 @@
+import {Brand} from './Brand'
 import { type ReactNode, useId, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {ConfirmModal} from './Modal'
 import { useDashboardEvents } from './useDashboardEvents'
@@ -17,6 +18,31 @@ function lastEdit(value: string, now: number) {
   if (minutes < 60) return relative.format(-minutes, 'minute')
   if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour')
   return relative.format(-Math.floor(minutes / 1440), 'day')
+}
+
+function cardDate(value:string,now:number) {
+  const edited=new Date(value)
+  const today=new Date(now)
+  if(edited.toDateString()===today.toDateString())return edited.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})
+  return edited.toLocaleDateString(undefined,{month:'short',day:'numeric',year:edited.getFullYear()===today.getFullYear()?undefined:'numeric'})
+}
+
+function PagePreview({id}:{id:string}) {
+  const [text,setText]=useState<string>()
+  useEffect(()=>{
+    const request=new AbortController()
+    const load=()=>fetch('/api/documents/'+id+'/preview',{signal:request.signal,cache:'no-store'})
+      .then(response=>{
+        if(!response.ok)throw new Error()
+        return response.json()
+      })
+      .then(data=>setText(data.text))
+      .catch(()=>{if(!request.signal.aborted)setText('Preview unavailable')})
+    void load()
+    window.addEventListener('online',load)
+    return ()=>{request.abort();window.removeEventListener('online',load)}
+  },[id])
+  return <div className="page-preview" aria-hidden="true"><div>{text}</div></div>
 }
 
 function Popup({label,icon,children}:{label:string,icon:string,children:ReactNode}) {
@@ -53,6 +79,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   const [deleting,setDeleting]=useState<string>()
   const [renaming, setRenaming] = useState<string>()
   const [sidebarRename,setSidebarRename]=useState(false)
+  const [grid,setGrid]=useState(()=>localStorage.getItem('folio-layout')!=='list')
   const [query,setQuery]=useState('')
   const [page,setPage]=useState(1)
   const [draft, setDraft] = useState('')
@@ -176,9 +203,13 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
       <input aria-label="Document title" autoFocus
         onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setRenaming(undefined);setMessage('')}}} value={draft} disabled={saving}
         onFocus={event => event.currentTarget.select()} onChange={event => setDraft(event.target.value)} />
-      <button aria-label="Save" title="Save (Enter)" disabled={saving || !draft.trim() || [...draft.trim()].length > 255}>✓</button>
-      <button type="button" aria-label="Cancel" title="Cancel (Escape)" className="quiet" disabled={saving}
-        onClick={() => {setRenaming(undefined);setMessage('')}}>×</button>
+      <button type="submit" aria-label="Save" title="Save (Enter)" disabled={saving || !draft.trim() || [...draft.trim()].length > 255}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>
+      </button>
+      <button type="button" aria-label="Cancel" title="Cancel (Escape)" disabled={saving}
+        onClick={() => {setRenaming(undefined);setMessage('')}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
     </form>
     return <div className="document-actions">
       <button disabled={saving || !!renaming} onClick={()=>beginRename(doc,sidebar)}>
@@ -223,9 +254,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     <Editor key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
       titleControl={<>
         <button className="editor-home" aria-label="Home" title="Home" disabled={saving} onClick={home}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>
-          </svg>
+          <Brand compact/>
         </button>
         {current.role!=='owner' ? <strong>{current.title}</strong> : renaming===current.id && !sidebarRename ? controls(current) : <>
           <button className="rename-title" title="Rename document" disabled={saving || !!renaming} onClick={()=>beginRename(current)}>{current.title}</button>
@@ -254,6 +283,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
 
   return <div className="library">
     <div className="library-bar">
+      <Brand/>
       <h1>Your documents</h1>
       <button className="new-document" disabled={saving || busy || !!renaming} onClick={() => save('POST')}>+ New document</button>
       <Popup label={'Account for '+name} icon={Array.from(name)[0].toUpperCase()}>
@@ -270,6 +300,7 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
     {!!rows?.length && <>
+      <div className="library-toolbar">
       <div className="library-search">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
@@ -277,31 +308,48 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
         <input type="search" aria-label="Search documents" placeholder="Search documents" value={query}
           onChange={event=>{setQuery(event.target.value);setPage(1)}}/>
       </div>
+      <div className="layout-picker" role="group" aria-label="Document layout">
+        {['Grid','List'].map(layout=><button key={layout} aria-label={layout+' view'} title={layout+' view'}
+          aria-pressed={grid===(layout==='Grid')} onClick={()=>{
+            setGrid(layout==='Grid')
+            localStorage.setItem('folio-layout',layout.toLowerCase())
+          }}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            {layout==='Grid' ? [3,14].flatMap(x=>[3,14].map(y=><rect key={x+','+y} x={x} y={y} width="7" height="7" rx="1.5"/>))
+              : <path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11"/>}
+          </svg>
+        </button>)}
+      </div>
+      </div>
       {!matches.length && <p role="status">No matching documents. Try another title.</p>}
-      {!!matches.length && <div className="library-grid column-labels" aria-hidden="true">
+      {!grid && !!matches.length && <div className="library-grid column-labels" aria-hidden="true">
         <span>Title</span><span>Owner</span><span>Last edited</span><span>Your role</span><span>Online</span>
       </div>}
-      <ul className="library-list" aria-label="Documents">{visible.map(doc => {
+      <ul className={grid ? "library-cards" : "library-list"} aria-label="Documents">{visible.map(doc => {
         const owner=doc.role==='owner'?'You':doc.owner.displayName
         const open=()=>{setRenaming(undefined);setSelected(doc.id)}
         const age=lastEdit(doc.updatedAt,now)
         return <li key={doc.id}>
-          <div className="library-grid document-row">
+          <div className={grid ? "document-row document-card" : "library-grid document-row"}>
+            {grid && <PagePreview key={doc.updatedAt} id={doc.id}/>}
             {renaming===doc.id ? controls(doc) : <button className="document-title" title={doc.title} disabled={saving} onClick={open}>{doc.title}</button>}
-            <span className="owner-name" title={doc.owner.displayName}><span className="mobile-label">Owner </span>{owner}</span>
+            {!grid && <span className="owner-name" title={doc.owner.displayName}><span className="mobile-label">Owner </span>{owner}</span>}
             <time dateTime={doc.updatedAt} title={new Date(doc.updatedAt).toLocaleString()}>
-              <span className="mobile-label">Last edited </span>{age==='yesterday'?'Yesterday':age}
+              {grid ? <>
+                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="var(--accent)"/><path d="M4 7h10M4 11h6" stroke="white" strokeWidth="1.6" strokeLinecap="round"/></svg>
+                <span>Edited {cardDate(doc.updatedAt,now)}</span>
+              </> : <><span className="mobile-label">Last edited </span>{age==='yesterday'?'Yesterday':age}</>}
             </time>
-            <div><span className="mobile-label">Your role </span><span className="access-badge">{doc.role}</span></div>
-            <div className="online-cell">
+            {!grid && <div><span className="mobile-label">Your role </span><span className="access-badge" data-role={doc.role}>{doc.role}</span></div>}
+            {(!grid || doc.onlineUsers.length>0) && <div className="online-cell">
               <span className="mobile-label">Online </span>
               {doc.onlineUsers.length ? <ul aria-label="Online participants">{doc.onlineUsers.map(user=>
                 <li key={user.id} className="avatar" title={user.displayName} aria-label={user.displayName}
                   style={{backgroundColor:user.color}}>{Array.from(user.displayName)[0].toUpperCase()}</li>
               )}</ul> : <span aria-label="Nobody online">–</span>}
-            </div>
+            </div>}
             <div className="row-menu">
-              {renaming!==doc.id && <Popup label={'Actions for '+doc.title} icon="⋯">
+              {renaming!==doc.id && <Popup label={'Actions for '+doc.title} icon={grid?'⋮':'⋯'}>
                 {doc.role==='owner'?controls(doc):<button onClick={open}>Open document</button>}
               </Popup>}
             </div>

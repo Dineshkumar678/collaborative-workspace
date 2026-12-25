@@ -147,3 +147,19 @@ Owners can use the three-dot menu beside each document in the editor sidebar to 
 Share shows the owner the number of people who joined each active link, their names and colored initials. Colors are assigned within the modal and do not indicate online status. Reopening Share or creating another link refreshes membership. An unused link shows “No one has joined yet”.
 
 Each comment and reply shows the server-recorded posting date and time in the reader’s local time zone, including in resolved discussions.
+
+### Colors and interaction feedback
+
+The shared palette in `web/style.css` uses deep teal for primary actions, mint for selection, ivory for reading surfaces and gold for the dashboard's New document button. Role labels remain visible alongside their colors. The editor keeps distinct participant colors for live cursors and avatars.
+
+Buttons, popovers and panels use short CSS transitions and entrance animations. They leave layout dimensions unchanged. Reduced motion disables these effects. The save indicator and document text stay still while typing.
+
+### Your documents layouts
+
+Grid is the default. The layout control beside search switches to List for owner, role and full editing details. The browser remembers this preference. Both views use the same search, pagination, online avatars, document actions and last-edited order.
+
+Cards show a scaled plain-text excerpt of the saved document, with an empty sheet for a blank document. Click the sheet or title to open it. The date is the last edit, since Folio does not track individual open times. Previews are requested only in grid mode for the displayed page. They retry on reconnect and do not include unsynced offline drafts.
+
+### Typography and logo
+
+Folio bundles DM Sans Variable via Fontsource. The shared CSS font stack falls back to system fonts for unsupported characters. The [SIL Open Font License](../../web/public/dm-sans-license.txt) ships with the app. The [Folio mark](../../web/folio.svg) combines a page and a conversation bubble. The sign-in and invitation screens and the dashboard use the shared Brand component. In the editor the mark opens Home. The browser tab uses the same SVG. The offline shell includes the SVG and both font files.

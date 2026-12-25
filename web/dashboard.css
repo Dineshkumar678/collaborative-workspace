@@ -1,17 +1,17 @@
-main:has(.workspace .library) { padding: 0; background: white; color: #1c2332 }
+main:has(.workspace .library) { padding: 0; background: var(--paper); color: var(--ink) }
 main .workspace:has(.library) {
   width: 100%; min-width: 0; border: 0; box-shadow: none; border-radius: 0; padding: 0;
 }
 .workspace:has(.library) > header, .workspace:has(.library) > small { display:none }
-.library { font: 16px/1.4 system-ui, sans-serif; overflow-wrap:anywhere }
+.library { font: 16px/1.4 var(--font); overflow-wrap:anywhere }
 .library-bar {
-  display:flex; align-items:center; gap:9px; padding:14px 20px; min-height:71px;
-  border-bottom:1px solid #d7deea;
+  background:var(--accent-deep); color:white; display:flex; align-items:center; gap:9px; padding:14px 20px; min-height:71px;
+  border-bottom:1px solid var(--line);
 }
 .library h1 { margin-right:auto; font-size:20px; letter-spacing:-.5px }
-.library .new-document { background:#315ad5; padding:10px 16px; border-radius:9px; min-height:42px }
-.library .new-document:hover { background:#2146b7 }
-.library-bar > .popup-trigger { width:31px; height:31px; border-radius:50%; padding:0; background:#315ad5; font-size:14px }
+.library .new-document { background:#ffda9e; color:#47320c; padding:10px 16px; border-radius:9px; min-height:42px }
+.library .new-document:hover { background:#ffe8bd }
+.library-bar > .popup-trigger { width:31px; height:31px; border-radius:50%; padding:0; background:var(--mint); color:var(--accent-deep); font-size:14px }
 .library-body { margin:auto; padding:22px 24px; max-width:1440px }
 .library textarea { max-width:100% }
 .library-grid {
@@ -19,30 +19,29 @@ main .workspace:has(.library) {
   gap:12px; align-items:center; padding:0 11px;
 }
 .library-grid > * { min-width:0 }
-.column-labels { min-height:45px; color:#59657b; font-size:15px; font-weight:650; border-bottom:1px solid #d7deea }
+.column-labels { min-height:45px; color:var(--muted); font-size:15px; font-weight:650; border-bottom:1px solid var(--line) }
 .library ul { list-style:none; margin:0; padding:0 }
-.library-list > li { border-bottom:1px solid #e7ebf2 }
+.library-list > li { border-bottom:1px solid var(--line) }
 .document-row { min-height:73px; padding-block:13px }
 .library .document-title {
   display:block; max-width:100%; justify-self:start; color:inherit; text-align:left;
   background:transparent; font-weight:700; padding:0; overflow-wrap:anywhere; border-radius:3px;
 }
-.library .document-title:hover { color:#315ad5; text-decoration:underline }
-.access-badge { display:inline-block; text-transform:capitalize; color:#2757da; background:#e7edff; border-radius:6px; padding:2px 10px; font-size:14px; font-weight:650 }
+.library .document-title:hover { color:var(--accent); text-decoration:underline }
+.access-badge { display:inline-block; text-transform:capitalize; color:var(--accent); background:var(--mint); border-radius:6px; padding:2px 10px; font-size:14px; font-weight:650 }
 .online-cell ul { display:flex; flex-wrap:wrap; row-gap:2px }
 .online-cell .avatar { width:33px; height:33px; border:2px solid white; margin-left:-5px; font-size:14px }
 .row-menu .popup-trigger { color:inherit; background:transparent; padding:4px; width:40px; height:40px; font-size:21px }
-.row-menu .popup-trigger:hover, .row-menu .popup-trigger:focus-visible { background:#eff3fa }
+.row-menu .popup-trigger:hover, .row-menu .popup-trigger:focus-visible { background:var(--mist) }
 .document-popup {
   position:fixed; inset:auto; margin:0; width:min(192px,calc(100vw - 16px)); max-height:calc(100dvh - 16px);
-  border-radius:10px; border:1px solid #d7deea; box-shadow:0 8px 24px #1b284625; padding:0; color:#1c2332;
+  border-radius:10px; border:1px solid var(--line); box-shadow:0 8px 24px #1b284625; padding:0; color:var(--ink);
 }
 
 .document-popup strong { display:block; padding:12px 15px; overflow-wrap:anywhere }
 .library .document-popup > button { width:100%; display:block; background:white; padding:12px 15px; color:inherit; border:0; border-radius:0; text-align:left; font-weight:400 }
 
-.library .document-popup > button:hover { background:#f3f6fc }
-.library .rename { padding:0 10px 16px }
+.library .document-popup > button:hover { background:var(--mist) }
 .mobile-label { display:none }
 @media(max-width:760px) {
   .library-bar { padding:12px; flex-wrap:wrap }
@@ -54,7 +53,7 @@ main .workspace:has(.library) {
   .document-row > * { grid-column:1 / -1 }
   .document-row .document-title { grid-column:1; font-size:16px }
   .row-menu { grid-area:1 / 2 }
-  .mobile-label { display:inline-block; min-width:90px; font-size:13px; color:#59657b }
+  .mobile-label { display:inline-block; min-width:90px; font-size:13px; color:var(--muted) }
   .online-cell { display:flex; align-items:center }
   .online-cell .avatar { margin-left:-3px }
 }
@@ -62,15 +61,34 @@ main .workspace:has(.library) {
   .library .new-document { order:1; width:100% }
 }
 .library-search { position:relative; max-width:460px; margin:8px 0 14px }
-.library-search svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:#657289; pointer-events:none }
-.library-search input { margin:0; padding:10px 12px 10px 42px; border-color:#cdd6e5 }
-.pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; margin:18px 0; gap:12px; color:#52617c; font-size:14px }
-.pagination button { padding:9px 12px; border:1px solid #ccd6e6; background:white; color:#2856d6 }
-.pagination button:hover:enabled { background:#edf2ff }
-.pagination button:disabled { color:#738199 }
-.workspace form.rename { min-width:0; display:flex; gap:4px; padding:0; align-items:center }
-.workspace .rename input { min-width:0; padding:6px; margin:0; font:600 16px/1.4 system-ui,sans-serif }
-.workspace .rename button { flex:none; padding:0; width:32px; height:34px; font-size:18px; border-radius:8px }
+.library-search svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none }
+.library-search input { margin:0; padding:10px 12px 10px 42px; border-color:var(--edge) }
+.pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; margin:18px 0; gap:12px; color:var(--muted); font-size:14px }
+.pagination button { padding:9px 12px; border:1px solid var(--edge); background:white; color:var(--accent) }
+.pagination button:hover:enabled { background:var(--mist) }
+.pagination button:disabled { color:var(--muted) }
+/* Keep the focus treatment within the scrollable sidebar row. */
+.workspace .rename {
+  display:flex; align-items:center; gap:4px; width:100%; min-width:0; padding:4px;
+  background:white; border:1px solid var(--edge); border-radius:12px;
+}
+.workspace .rename:focus-within { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent) }
+.workspace .rename input {
+  flex:1 1 0; min-width:0; padding:4px 6px; margin:0; border:0; outline:none;
+  color:var(--ink); background:transparent; font:500 16px/1.4 var(--font);
+}
+.workspace .rename button {
+  display:grid; place-items:center; flex:none; padding:0; width:32px; height:32px;
+  border-radius:8px; background:var(--panel); color:var(--muted); outline-offset:1px;
+}
+.rename svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round }
+.workspace .rename button[type=submit] { color:white; background:var(--accent) }
+.workspace .rename button[type=submit]:enabled:hover { background:var(--accent-deep) }
+.workspace .rename button[type=button]:enabled:hover { color:var(--ink); background:var(--line) }
+.workspace .rename button:focus-visible { outline:2px solid var(--focus) }
+@media (pointer:coarse) {
+  .workspace .rename button { width:38px; height:38px }
+}
 @media(max-width:760px){
   .document-row .rename { grid-area:1 / 1 / 2 / -1 }
   .document-row:has(.rename) .row-menu { display:none }
@@ -78,18 +96,83 @@ main .workspace:has(.library) {
 
 .document-popup:has(.document-actions) {
   width:min(176px,calc(100vw - 16px)); padding:5px; border-radius:14px;
-  background:white; border-color:#dfe5ef; box-shadow:0 10px 28px #172b521a,0 2px 6px #172b520d;
+  background:white; border-color:var(--line); box-shadow:0 10px 28px #172b521a,0 2px 6px #172b520d;
 }
 .document-popup .document-actions button {
   display:flex; align-items:center; gap:11px; width:100%; min-height:42px; padding:9px 12px;
-  font:500 14px/1.4 system-ui,sans-serif; letter-spacing:normal; color:#243450;
+  font:500 14px/1.4 var(--font); letter-spacing:normal; color:var(--ink);
   background:transparent; border:0; border-radius:9px; outline-offset:-2px;
 }
 .document-actions svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
-.document-actions hr { margin:4px 10px; border:0; border-top:1px solid #e8edf4 }
-.document-actions button:enabled:is(:hover,:focus-visible) { background:#edf3ff; color:#244ec2 }
+.document-actions hr { margin:4px 10px; border:0; border-top:1px solid var(--line) }
+.document-actions button:enabled:is(:hover,:focus-visible) { background:var(--mist); color:var(--accent-deep) }
 .document-actions button.delete-action { color:#be2941 }
 .document-actions button.delete-action:enabled:is(:hover,:focus-visible) { background:#fff0f2; color:#aa1831 }
 @media (pointer:coarse) {
   .document-popup .document-actions button { min-height:46px; font-size:15px }
 }
+
+.workspace:has(.library) { background:var(--paper) }
+.library .library-list { background:white; border:1px solid var(--line); border-radius:15px; box-shadow:0 4px 16px #19363006 }
+.library-list > li:last-child { border-bottom:0 }
+.library-list .document-row { border-radius:12px }
+.document-row:is(:hover,:focus-within) { background:#f0f8f3 }
+.library .column-labels { border:0 }
+.access-badge[data-role=owner] { background:#ffebc9; color:#764509 }
+.access-badge[data-role=commenter] { background:#f0e6f6; color:#704281 }
+.access-badge[data-role=viewer] { background:#e9edea; color:#465851 }
+.library-bar > .popup-trigger:hover { box-shadow:0 0 0 4px #ffffff30 }
+@media(max-width:760px) { .library-list .document-row { padding-inline:12px } }
+
+.library-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 20px }
+.library-toolbar .library-search { flex:1; min-width:0; margin:0 }
+.layout-picker { display:flex; gap:2px; padding:3px; border:1px solid var(--line); border-radius:12px; background:white }
+.layout-picker button { display:grid; place-items:center; padding:0; min-width:36px; height:36px; border-radius:8px; background:white; color:var(--muted) }
+.layout-picker button:hover { background:var(--mist) }
+.layout-picker button[aria-pressed=true] { color:white; background:var(--accent) }
+.library-cards { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(14px,1.6vw,24px) }
+.document-card {
+  display:grid; position:relative; padding:0; gap:0; grid-template-columns:minmax(0,1fr) 46px;
+  grid-template-rows:auto 38px 36px; border:1px solid var(--edge); border-radius:9px;
+  background:white; overflow:hidden;
+}
+.library .document-card:is(:hover,:focus-within) {
+  background:white; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 6px 16px #19363012;
+}
+.document-card .page-preview {
+  grid-area:1 / 1 / 2 / -1; container-type:inline-size; aspect-ratio: 4 / 5; width:100%;
+  border-bottom:1px solid var(--line); overflow:hidden; user-select:none;
+}
+.page-preview > div { padding:11%; font:400 2.4cqw/1.5 var(--font); color:#353a39; white-space:pre-wrap; overflow-wrap:anywhere }
+.library .document-card .document-title {
+  grid-area:2 / 1 / 3 / -1; align-self:end; min-width:0; padding:0 15px; font-size:15px; font-weight:600;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.document-card .document-title::after { content:''; position:absolute; inset:0 }
+.document-card .document-title:focus-visible { outline:none }
+.document-card time { grid-area:3 / 1; display:flex; gap:7px; padding:0 0 11px 15px; align-items:center; min-width:0; color:var(--muted); font-size:13px }
+.document-card time svg { flex:none }
+.document-card time span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.document-card .row-menu { grid-area:3 / 2; position:relative; align-self:end; margin-bottom:4px }
+.document-card .row-menu .popup-trigger { font-weight:700; font-size:20px; color:var(--muted) }
+.document-card .online-cell { grid-area:1 / 1 / 2 / -1; align-self:end; padding:10px 12px; pointer-events:none }
+.document-card .online-cell .avatar { width:25px; min-width:25px; height:25px; font-size:11px; margin-left:-4px }
+.document-card .mobile-label { display:none }
+.document-card:has(.rename) .row-menu,.document-card:has(.rename) time { display:none }
+.document-card form.rename { grid-area:2 / 1 / 4 / -1; align-self:center; width:calc(100% - 16px); margin-inline:8px }
+@media(max-width:1140px) { .library-cards { grid-template-columns:repeat(4,minmax(0,1fr)) } }
+@media(max-width:900px) { .library-cards { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media(max-width:650px) { .library-cards { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:480px) {
+  .library-cards { gap:12px }
+  .document-card { grid-template-columns:minmax(0,1fr) 34px; grid-template-rows:auto 32px 34px }
+  .library .document-card .document-title { padding-inline:9px; font-size:14px }
+  .document-card time { padding:0 0 6px 9px; font-size:11px; gap:4px }
+  .document-card time svg { width:13px }
+  .document-card .row-menu .popup-trigger { width:32px; height:32px }
+  .document-card .row-menu { margin-bottom:3px }
+  .document-card form.rename { margin-inline:3px; width:calc(100% - 6px); gap:2px; padding:2px }
+  .document-card .rename button { width:30px; height:34px }
+}
+/* Keep the stretched hit area over the page while the pointer is down. */
+.document-card .document-title:enabled:active { scale:none }

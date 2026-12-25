@@ -23,6 +23,14 @@ async function source(c:Context) {
 }
 export function versions(route:ReturnType<typeof documentWork>) {
   const router=Router()
+  router.get('/documents/:id/preview',(_req,res,next)=>{
+    res.set('Cache-Control','private, no-store')
+    next()
+  },route(async({db,id})=>{
+    const doc=await readDocument(db,id)
+    try {return {text:doc.getText('body').toString().slice(0,2400)}}
+    finally {doc.destroy()}
+  }))
   const path='/documents/:id/versions'
   router.get(path,route(async({db,id})=>(await db.query(`SELECT v.id,v.label,v.created_at AS at,u.display_name AS author,v.restored_from_id AS source
     FROM document_versions v LEFT JOIN users u ON u.id=v.created_by WHERE document_id=$1 ORDER BY v.id DESC`,[id])).rows))

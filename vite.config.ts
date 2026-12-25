@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(),{
     name:'folio-offline-shell',apply:'build',enforce:'post',
     generateBundle(_,bundle){
-      const files=Object.keys(bundle).filter(f=>/\.(js|css)$/.test(f)).map(f=>'/'+f)
+      const files=Object.keys(bundle).filter(f=>/\.(js|css|woff2|svg)$/.test(f)).map(f=>'/'+f)
       const cache='folio-shell-'+createHash('sha256').update(files.join(',')).digest('hex').slice(0,16)
       this.emitFile({type:'asset',fileName:'sw.js',source:`
 const name=${JSON.stringify(cache)}
@@ -25,5 +25,5 @@ self.addEventListener('fetch',e=>{
 `})
     }
   }],
-  build: { outDir: '../dist/web', emptyOutDir: true }
+  build: { assetsInlineLimit:0, outDir: '../dist/web', emptyOutDir: true }
 })

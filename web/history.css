@@ -1,23 +1,23 @@
-.versions-menu { width:clamp(260px,29vw,350px); flex:none; min-height:0; display:flex; flex-direction:column; gap:12px; background:#f9fafc; border-left:1px solid #d9e0ea; padding:16px; overflow:auto; overscroll-behavior:contain }
+.versions-menu { width:clamp(260px,29vw,350px); flex:none; min-height:0; display:flex; flex-direction:column; gap:12px; background:var(--panel); border-left:1px solid var(--line); padding:16px; overflow:auto; overscroll-behavior:contain }
 .versions-heading,.versions-menu form { display:flex; align-items:center; gap:8px; justify-content:space-between }
 .versions-heading h2 { font-size:17px; margin:0 }
-.versions-heading button { padding:0 9px; color:#536380; background:transparent; font-size:21px }
-.versions-heading button:hover { background:#e6ecfc }
+.versions-heading button { padding:0 9px; color:var(--muted); background:transparent; font-size:21px }
+.versions-heading button:hover { background:var(--mint) }
 .versions-menu ul { list-style:none; padding:0; margin:0; display:grid; gap:10px; overflow:auto; min-height:80px }
-.versions-menu li button { width:100%; display:block; text-align:left; padding:10px; color:inherit; background:white; border:1px solid #d8dfeb; overflow-wrap:anywhere }
-.versions-menu li button:hover { background:#f0f4ff }
-.versions-menu li button[aria-current] { background:#e6ecfc; border-color:#315ad5 }
-.versions-menu li span { display:block; padding:0; font-size:14px; color:#52617a; font-weight:400 }
+.versions-menu li button { width:100%; display:block; text-align:left; padding:10px; color:inherit; background:white; border:1px solid var(--line); overflow-wrap:anywhere }
+.versions-menu li button:hover { background:var(--mist) }
+.versions-menu li button[aria-current] { background:var(--mint); border-color:var(--accent) }
+.versions-menu li span { display:block; padding:0; font-size:14px; color:var(--muted); font-weight:400 }
 .versions-menu li:first-child button { display:flex; align-items:center; gap:8px; justify-content:space-between }
 .versions-menu li:first-child span { color:#13743c; font-weight:600 }
 .versions-menu input { padding:9px; font-size:16px; margin:0 }
-.versions-menu form button,.restore-action { background:#315ad5; padding:10px 12px; white-space:nowrap; flex:none; font-size:14px }
-.preview-status { padding:10px 13px; border-radius:9px; color:#304fa5; background:#edf2ff; font-size:15px; margin-bottom:18px }
-.version-page pre { white-space:pre-wrap; overflow-wrap:anywhere; font:18.5px/1.75 system-ui,sans-serif; margin:22px 0 }
+.versions-menu form button,.restore-action { background:var(--accent); padding:10px 12px; white-space:nowrap; flex:none; font-size:14px }
+.preview-status { padding:10px 13px; border-radius:9px; color:var(--accent); background:var(--mist); font-size:15px; margin-bottom:18px }
+.version-page pre { white-space:pre-wrap; overflow-wrap:anywhere; font:18.5px/1.75 var(--font); margin:22px 0 }
 .writing-room .writing-page[hidden] { display:none }
 @media(max-width:800px){
  .room-body:has(.versions-menu) { flex-direction:column }
- .versions-menu { width:100%; max-height:43%; padding:8px 14px; gap:6px; border:0; border-top:1px solid #d8dfeb }
+ .versions-menu { width:100%; max-height:43%; padding:8px 14px; gap:6px; border:0; border-top:1px solid var(--line) }
  .versions-menu ul { min-height:55px }
  .version-page pre { font-size:16px }
  .restore-action { padding:7px 10px }

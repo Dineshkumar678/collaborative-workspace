@@ -65,6 +65,8 @@ test('dashboard retries, retains the last list on a failed refresh and handles e
   await expect(page.getByText('Your document list is empty.')).toHaveCount(0)
   await page.getByRole('button', {name:'Try again'}).click()
   await expect(page.getByText('Meeting notes')).toBeVisible()
+  await expect(page.locator('time')).toHaveText(/^Edited .+\d/)
+  await page.getByRole('button',{name:'List view'}).click()
   await expect(page.locator('time')).toContainText('2 minutes ago')
   await page.getByRole('button',{name:'Account for '+name}).click()
   await page.getByRole('button', {name:'Refresh'}).click()
@@ -355,6 +357,7 @@ test('dashboard keeps long titles, participant lists and menus within the viewpo
   await page.getByLabel('Display name').fill('Layout-'+randomUUID().slice(0,8))
   await page.getByRole('button',{name:'Continue'}).click()
   await expect(page.getByRole('heading',{name:'Your documents'})).toBeVisible()
+  await page.getByRole('button',{name:'List view'}).click()
   for(const width of [320,375,430,761,960,1440]){
     await page.setViewportSize({width,height:680})
     await page.getByRole('button',{name:'Actions for Q1 Plan'}).click()
@@ -828,5 +831,43 @@ test('only owners see members grouped by active link, including repeat joins and
   }finally{
     await page.request.delete(path,{headers})
     for(const guest of guests)await guest.close()
+  }
+})
+
+test('grid previews saved text, opens from the page and remembers list mode',async({page,browser})=>{
+  const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const headers={'X-Workspace':'1'}
+  const other=await browser.newContext()
+  for(const client of [page,other])await client.request.post(base+'/api/session',{headers,data:{displayName:'Grid-'+randomUUID()}})
+  const {id}=await (await page.request.post(base+'/api/documents',{headers})).json()
+  const path=base+'/api/documents/'+id
+  const click=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+  try{
+    await page.request.patch(path,{headers,data:{title:'W'.repeat(255)}})
+    await page.goto(base)
+    const preview=page.locator('.page-preview')
+    for(const width of [320,390,780,1280]){
+      await page.setViewportSize({width,height:680})
+      await expect(preview).toBeVisible()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    }
+    const box=(await preview.boundingBox())!
+    await page.mouse.click(box.x+30,box.y+30)
+    await page.locator('[data-status=Saved]').waitFor()
+    const text='First page <b>plain text</b>'
+    await page.getByLabel('Document content').fill(text)
+    await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    await click('Home')
+    await expect(preview).toHaveText(text)
+    expect((await other.request.get(path+'/preview')).status()).toBe(403)
+    await click('List view')
+    await page.reload()
+    await expect(page.locator('.library-list')).toBeVisible()
+    await expect(preview).toHaveCount(0)
+    await click('Grid view')
+    await expect(preview).toHaveText(text)
+  }finally{
+    await other.close()
+    await page.request.delete(path,{headers})
   }
 })
