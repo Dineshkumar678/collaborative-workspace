@@ -17,6 +17,7 @@ export function dashboardEvents(accounts: Accounts, documents: Documents, secure
 
   function attach(server: Server) {
     server.on('upgrade', (request, stream, head) => {
+      if (request.url?.startsWith('/api/editor/')) return
       stream.on('error', () => stream.destroy())
       const origin = (secure ? 'https://' : 'http://') + request.headers.host
       if (request.url !== '/api/dashboard' || request.headers.origin !== origin) {

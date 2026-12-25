@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import WebSocket from 'ws'
+import * as Y from 'yjs'
+
+// Private Cloud Run verification obtains IAM credentials only for the agreed host.
+const base = process.env.BASE_URL || 'http://127.0.0.1:8080'
+const headers = {'Content-Type':'application/json','X-Workspace':'1'}
+if (process.env.PRIVATE_RUN === '1') {
+  assert.equal(base,'https://folio-inrn7rz6ya-el.a.run.app')
+  assert.ok([401,403].includes((await fetch(base+'/api/health')).status))
+  headers['X-Serverless-Authorization'] = 'Bearer '+execFileSync('gcloud',['auth','print-identity-token'],{encoding:'utf8'}).trim()
+}
+const cookies=[], sockets=[]
+let id,owner
+const api=(path,method,cookie,body)=>fetch(base+'/api/'+path,{method,headers:{...headers,cookie:cookie || ''},body:body && JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(30000)})
+async function login() {
+  const r=await api('session','POST','',{displayName:'Check-'+randomUUID().slice(0,12)})
+  assert.equal(r.status,200)
+  const cookie=r.headers.get('set-cookie').split(';')[0]
+  cookies.push(cookie)
+  return cookie
+}
+async function open(cookie,doc) {
+  const ws=new WebSocket(base.replace(/^http/,'ws')+'/api/editor/'+id,{headers:{...headers,Origin:base,Cookie:cookie},handshakeTimeout:20000})
+  sockets.push(ws)
+  const queue=[]
+  ws.on('message',data=>queue.push(JSON.parse(data)))
+  const next=async type=>{
+    const start=Date.now()
+    while(Date.now()-start<15000) {
+      const i=queue.findIndex(m=>m.type===type)
+      if(i>=0) return queue.splice(i,1)[0]
+      await new Promise(r=>setTimeout(r,25))
+    }
+    throw Error('Timed out waiting for '+type)
+  }
+  await once(ws,'open')
+  const send=m=>ws.send(JSON.stringify(m))
+  send({type:'hello',client:doc.clientID,vector:Buffer.from(Y.encodeStateVector(doc)).toString('base64')})
+  const sync=await next('sync')
+  Y.applyUpdate(doc,Buffer.from(sync.update,'base64'))
+  return {next,send,ws,role:sync.role}
+}
+try {
+  owner=await login()
+  const guest=await login()
+  const created=await api('documents','POST',owner,{})
+  assert.equal(created.status,201)
+  id=(await created.json()).id
+  const path='documents/'+id+'/links'
+  assert.equal((await api(path,'POST',guest,{role:'editor'})).status,403)
+  const links=[]
+  for(const role of ['viewer','editor']) {
+    const r=await api(path,'POST',owner,{role})
+    assert.equal(r.status,201)
+    const link=await r.json()
+    links.push(link.id)
+    for(let i=0;i<2;i++) assert.equal((await api('invitations/join','POST',guest,{token:link.token})).status,200)
+  }
+  const mine=new Y.Doc(), theirs=new Y.Doc()
+  const a=await open(owner,mine), b=await open(guest,theirs)
+  assert.equal(b.role,'editor')
+  // Both clients type before either receives the other's update.
+  for(const [doc,client,letter] of [[mine,a,'A'],[theirs,b,'B']]) {
+    doc.getText('body').insert(0,letter)
+    client.send({type:'update',seq:1,update:Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64')})
+  }
+  for(const [doc,client] of [[mine,a],[theirs,b]]) {
+    await client.next('ack')
+    Y.applyUpdate(doc,Buffer.from((await client.next('update')).update,'base64'))
+  }
+  assert.equal(mine.getText('body').toString(),theirs.getText('body').toString())
+  assert.equal(mine.getText('body').length,2)
+  assert.equal((await api(path+'/'+links[1],'DELETE',owner)).status,204)
+  assert.equal((await b.next('role')).role,'viewer')
+  theirs.getText('body').insert(0,'forbidden')
+  b.send({type:'update',seq:2,update:Buffer.from(Y.encodeStateAsUpdate(theirs)).toString('base64')})
+  assert.equal((await b.next('denied')).role,'viewer')
+  const closed=once(b.ws,'close')
+  assert.equal((await api(path+'/'+links[0],'DELETE',owner)).status,204)
+  assert.equal((await closed)[0],4003)
+  const left=once(a.ws,'close');a.ws.close();await left
+  const fresh=new Y.Doc()
+  await open(owner,fresh)
+  assert.equal(fresh.getText('body').toString(),mine.getText('body').toString())
+  console.log('Passed role fallback, server rejection, last-grant revocation, concurrent convergence and persisted reopen.')
+} finally {
+  for(const ws of sockets) ws.terminate()
+  if(id) assert.equal((await api('documents/'+id,'DELETE',owner)).status,204)
+  for(const cookie of cookies) await api('sign-out','POST',cookie)
+}

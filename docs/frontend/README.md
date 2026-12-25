@@ -1,5 +1,7 @@
 # Frontend architecture
 
+The dashboard opens a lazy-loaded CodeMirror 6 editor. Sharing URLs carry the token in the fragment. The invitation screen previews the role before sign-in and requires an explicit join. The editor binds Markdown text and local undo to Yjs and throttles cursor messages to 75 ms.
+
 [Handbook](../README.md) · [Ten screen states](../requirements/README.md) · [Sync and recovery](../sync/README.md)
 
 ## What runs today

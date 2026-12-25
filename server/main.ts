@@ -1,4 +1,6 @@
 import { Pool } from 'pg'
+import { sharing } from './sharing.js'
+import { editorHub } from './editor.js'
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { postgresDocuments } from './documents.js'
@@ -19,12 +21,16 @@ const secure = Boolean(process.env.K_SERVICE) || process.env.LOCAL_HTTP !== 'tru
 const accounts = postgresAccounts(db)
 const documents = postgresDocuments(db)
 const events = dashboardEvents(accounts, documents, secure)
-const app = createApp(accounts, secure, documents, events)
+const editor = editorHub(db, accounts, secure, events.changed)
+const links = sharing(db, accounts, events.changed, editor.revoke)
+const app = createApp(accounts, secure, documents, events, links, editor)
 app.use(express.static(fileURLToPath(new URL('../web/', import.meta.url))))
 const server = app.listen(Number(process.env.PORT || 8080), '0.0.0.0')
 events.attach(server)
+editor.attach(server)
 server.once('close', () => void db.end())
 process.once('SIGTERM', () => {
+  editor.close()
   events.close()
   server.close()
 })

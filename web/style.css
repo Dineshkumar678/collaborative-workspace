@@ -59,3 +59,7 @@ main { grid-template-columns: minmax(0, 1fr) }
 .rename input { flex: 1 1 240px; min-width: 0; margin: 0 }
 .danger { background: white; color: #ac2638; border: 1px solid #f1c6cb }
 .danger:hover { background: #fff1f2 }
+
+.editor { border: 1px solid #9aa6b8; border-radius: .4rem; margin: .75rem 0; }
+.editor .cm-content { min-height: 12rem; padding: 1rem; }
+.editor .cm-editor { font-size: 1rem; }

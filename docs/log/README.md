@@ -123,3 +123,7 @@ The TypeScript build, three automated session checks, Docker image, migration in
 ## Keeping a useful record
 
 For a future entry, capture the date, decision or change, alternative considered, reason, affected guide screen, commit or files, checks and outstanding risks. Record a failed test or pending deployment explicitly. Keep credentials, live share URLs and private correspondence out of the log.
+
+## Sprints 3 and 4 · Sharing and live editing
+
+Added owner-managed links with hash-only storage, invitation previews, idempotent joins and active revocation. Added a CodeMirror/Yjs room, PostgreSQL update log, session undo, presence, cursors and Markdown export. Browser and protocol tests exercise independent users, concurrent edits, persisted reopen and role changes.

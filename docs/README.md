@@ -1,5 +1,7 @@
 # Folio · Project handbook
 
+Sprints 3 and 4 implement role-based sharing and collaborative Markdown editing. See the [release walkthrough](../README.md#sync-offline-edits-and-conflicts).
+
 **Resume here.** Express serves the sign-in flow and React assets. Four of the [eight planned tables](database/README.md#target-relationships) exist in SQL migrations. The dashboard lists accessible documents. Owners can create, rename and delete documents. Open tabs receive change notifications.
 
 **Sprint 2** · The dashboard loads [all accessible document summaries](backend/README.md#dashboard-list-size) in one request, [most recently updated first](backend/README.md#dashboard-ordering). [Rows stay in place during editing](backend/README.md#dashboard-stability-during-editing). React can [format relative times locally](frontend/README.md#relative-edit-times). Offer [manual retry on a failed first load](frontend/README.md#first-dashboard-load-failure). For document creation, see the [request body contract](backend/README.md#creation-request-body) and the [next discussion](log/README.md#next-discussion).

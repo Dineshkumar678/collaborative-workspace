@@ -4,7 +4,7 @@ The first feature is display-name sign-in. React and TypeScript run in the brows
 
 ## Project handbook
 
-Start with the [documentation index](docs/README.md) for the architecture, [decision log](docs/decisions/README.md) and [work log](docs/log/README.md). The [database design](docs/database/README.md) and [collaboration walkthrough](docs/sync/README.md) describe planned features. The current build supports sign-in, sign-out and an authenticated document dashboard.
+Start with the [documentation index](docs/README.md) for the architecture, [decision log](docs/decisions/README.md) and [work log](docs/log/README.md). The [database design](docs/database/README.md) and [collaboration walkthrough](docs/sync/README.md) describe planned features. The current build supports sessions, a live dashboard, role-based sharing and a collaborative Markdown editor.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ Before Express listens, [node-pg-migrate](server/migrate.ts) applies pending [us
 
 This release starts with empty UUIDv7 accounts. An existing `workspace_users` table stays untouched. Old cookies lead to sign-in again. After sign-in, the dashboard reads owned and joined documents from PostgreSQL. New accounts start with an empty list. Choose **New document** to create a private document. The details screen shows the owner and title. Rename the document, return to the dashboard and open a second tab to see metadata updates. Only the owner can rename or permanently delete a document. The browser asks for confirmation before deleting it.
 
-The current screen manages document metadata. Editing text, sharing links and displaying live editor presence are upcoming features.
+Open a document, choose **Share**, select a role and create a link. Open it in a separate browser profile, preview the role, sign in and join. Editors can type together, see named cursors, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
 
 ## Verify
 
@@ -37,6 +37,7 @@ npm ci
 npm run check
 docker compose exec -T app node --input-type=module < tests/migrations.mjs
 node tests/smoke.mjs
+node tests/collaboration.mjs
 npx playwright install chromium
 npx playwright test tests/browser.spec.ts
 ```
@@ -45,11 +46,15 @@ The migration test uses a temporary schema in the local Compose database. It int
 
 ## Sync, offline edits and conflicts
 
-These are planned for the editor increment. The current release covers sessions, document management and dashboard notifications. CodeMirror 6 will edit a Yjs shared text. WebSockets deliver changes. IndexedDB keeps offline changes local per user and document. On reconnect the server must recheck permissions before exchanging missing updates. Yjs orders concurrent insertions deterministically and tolerates duplicate updates. Collaborators can still disagree about meaning, so the product must preserve version history. A revoked writer's pending edits must never be silently accepted as saved.
+CodeMirror binds to a Yjs shared text. Each editor sends a state vector when its WebSocket opens. The server rebuilds a room from PostgreSQL when the first person connects, then returns the missing changes and its own vector. Concurrent inserts have stable identifiers, so clients merge them in the same order. Personal undo uses a session-only Yjs undo manager.
+
+The single Cloud Run instance serializes editor messages and link revocation per document. Before accepting an edit it validates the session and looks up the current role in PostgreSQL. It commits the incremental update and document timestamp together, then broadcasts and acknowledges the write. Presence and cursor positions live in memory. The dashboard refreshes on membership and presence changes.
+
+An open tab can keep typing through a connection drop and send missing changes when it reconnects with write access. It also stores a plain-text recovery copy in session storage while edits await acknowledgement. The dashboard exposes retained drafts for copying. Durable IndexedDB synchronization across browser restarts, comments and version history are scheduled for later sprints.
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
+OpenAI ChatGPT and Codex assisted with requirement analysis, interview preparation, architecture, migration from the Vue and Firestore prototype, React and Express code, SQL, tests, troubleshooting, cloud setup and documentation. They helped identify simultaneous name claims and stale sign-out as failure cases, and turned those cases into executable checks. Codex helped switch the backend to Express, add startup migrations and test the UUID session transition. Codex implemented the sharing workflow, Yjs synchronization, CodeMirror integration and two-user release tests. Codex also helped implement the dashboard, document routes, WebSocket notifications and tests for permissions, retry behavior and multiple tabs.
 
 ## Private deployment check
 

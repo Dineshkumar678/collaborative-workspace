@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Invitation } from './Sharing'
 import { Dashboard } from './Dashboard'
 import './style.css'
 
 function Workspace() {
+  const [invite,setInvite] = useState(location.hash.startsWith('#/join/'))
+  const [documentId,setDocumentId] = useState<string>()
+  useEffect(()=>{
+    const change=()=>setInvite(location.hash.startsWith('#/join/'))
+    window.addEventListener('hashchange',change)
+    return ()=>window.removeEventListener('hashchange',change)
+  },[])
   const [name, setName] = useState('')
   const [active, setActive] = useState<string | null>()
   const [busy, setBusy] = useState(false)
@@ -55,10 +63,13 @@ function Workspace() {
     </div>
     {active && <button className="quiet" disabled={busy} onClick={() => session('leave')}>Sign out</button>}
     </header>
+    {invite && <Invitation active={!!active} joined={id=>{
+      history.replaceState(null,'',location.pathname);setDocumentId(id);setInvite(false)
+    }}/>}
     {active === undefined ? (
       error ? <button onClick={() => session('load')}>Try again</button> : <p role="status">Opening your workspace…</p>
     ) : active ? <>
-      <Dashboard key={active} name={active} onExpired={expired} />
+      <Dashboard key={active+(documentId ?? '')} initial={documentId} name={active} onExpired={expired} />
     </> : <form onSubmit={event => { event.preventDefault(); void session('join', name) }}>
       <h1>Join the workspace</h1>
       <p>Use your display name to start or return to your account.</p>

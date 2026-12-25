@@ -1,5 +1,7 @@
 # PostgreSQL architecture
 
+Migration 004 adds document_updates with a BIGINT identity, document foreign key with cascading deletion, binary Yjs update and an index on (document_id, id). The application inserts each accepted update in the same statement that advances the document timestamp.
+
 [Handbook](../README.md) · [Access examples](../access/README.md) · [Compaction and restore](../sync/README.md)
 
 ## What exists

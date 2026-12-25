@@ -1,5 +1,7 @@
 # Verification and delivery plan
 
+The browser suite covers invitation preview, joining, collaborative editing, undo/redo, presence and active revocation. Run node tests/collaboration.mjs against Compose for concurrent insertions, database-backed reopen, rejection of a viewer write and highest-role fallback.
+
 [Handbook](../README.md) · [Guide checklist](../requirements/README.md) · [Setup and commands](../../README.md#verify)
 
 ## Existing checks

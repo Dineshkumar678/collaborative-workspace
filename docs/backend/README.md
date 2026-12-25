@@ -1,5 +1,7 @@
 # Backend architecture
 
+The current API exposes owner-only GET/POST /api/documents/:id/links and DELETE /api/documents/:id/links/:link. POST /api/invitations/preview and /join accept a token in JSON. The editor connects at /api/editor/:id and authenticates with the workspace cookie.
+
 [Handbook](../README.md) · [Permissions](../access/README.md) · [Sync](../sync/README.md)
 
 ## Implemented service

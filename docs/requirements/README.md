@@ -13,7 +13,7 @@ The original Sengar Consultancy email requests live collaboration, discussions, 
 
 ## Screen guide checklist
 
-The page numbers include the cover. The session flow, dashboard list, private creation, owner rename and confirmed deletion are implemented. Live editor presence remains pending for screen 2.
+The page numbers include the cover. The session flow, dashboard list, private creation, owner rename and confirmed deletion are implemented. Sprint 3 adds share and join flows. Sprint 4 adds editor presence, shared Markdown text, personal undo and export.
 
 | Screen · page | Observable behaviour |
 | --- | --- |

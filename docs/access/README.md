@@ -2,7 +2,7 @@
 
 [Handbook](../README.md) · [Schema](../database/README.md) · [Recovery after revocation](../sync/README.md)
 
-**Agreed design, pending implementation.** Access comes from ownership or a valid joined link. The server looks up the current role in PostgreSQL for protected operations. It never accepts a browser's proposed role as authority.
+**Sharing implemented in Sprint 3.** Access comes from ownership or a valid joined link. The server looks up the current role in PostgreSQL for protected operations. It never accepts a browser's proposed role as authority.
 
 ## Roles
 

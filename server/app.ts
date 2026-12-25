@@ -14,7 +14,13 @@ const handleApiError: ErrorRequestHandler = (error, _req, res, next) => {
   res.status(500).json({ error: 'Unable to complete the request.' })
 }
 
-export function createApp(accounts: Accounts, secure: boolean, documents: Documents, events?: ReturnType<typeof dashboardEvents>) {
+interface EditorHooks {
+  online(id:string): import('./documents.js').DocumentSummary['onlineUsers']
+  deleted(id:string):void
+  disconnect(user:string):void
+}
+
+export function createApp(accounts: Accounts, secure: boolean, documents: Documents, events?: ReturnType<typeof dashboardEvents>, links?: express.Router, editor?: EditorHooks) {
   const app = express()
   const auth = sessions(accounts)
   const settings = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure }
@@ -22,7 +28,7 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
   app.disable('etag')
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff')
-    res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+    res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
     next()
   })
   app.use('/api', (req, res, next) => {
@@ -33,10 +39,12 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
     next()
   }, cookieParser(), express.json({ limit: 2048 }))
 
+  if (links) app.use('/api',links)
   app.get('/api/documents', async (req, res) => {
     const user = await auth.current(req.cookies.workspace)
     if (!user) return res.status(401).json({ error: 'Sign in to see your documents.' })
-    res.json({ documents: await documents.list(user.id) })
+    const rows = await documents.list(user.id)
+    res.json({ documents: rows.map(d => ({...d,onlineUsers:editor?.online(d.id) ?? []})) })
   })
   app.post('/api/documents', async (req, res) => {
     const user = await auth.current(req.cookies.workspace)
@@ -70,6 +78,7 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
     if (!isUuid(id)) return res.status(400).json({ error: 'Invalid document ID.' })
     if (!await documents.remove(id, user.id))
       return res.status(403).json({ error: 'Only the owner can delete this document.' })
+    editor?.deleted(id)
     events?.changed(user.id, id, true)
     res.status(204).end()
   })
@@ -92,7 +101,7 @@ export function createApp(accounts: Accounts, secure: boolean, documents: Docume
   app.post('/api/sign-out', async (req, res) => {
     const user = await auth.current(req.cookies.workspace)
     await auth.release(req.cookies.workspace)
-    if (user) events?.disconnect(user.id)
+    if (user) { events?.disconnect(user.id); editor?.disconnect(user.id) }
     res.clearCookie('workspace', settings)
     res.json({ displayName: null })
   })

@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
+
+import { Sharing } from './Sharing'
+const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 
@@ -12,12 +15,12 @@ function lastEdit(value: string, now: number) {
   return relative.format(-Math.floor(minutes / 1440), 'day')
 }
 
-export function Dashboard({ name, onExpired }: { name: string, onExpired: () => void }) {
+export function Dashboard({ name, onExpired, initial }: { initial?:string, name: string, onExpired: () => void }) {
   const [rows, setRows] = useState<DocumentSummary[]>()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(true)
   const [now, setNow] = useState(Date.now)
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState<string | undefined>(initial)
   const [renaming, setRenaming] = useState<string>()
   const [draft, setDraft] = useState('')
   const [message, setMessage] = useState('')
@@ -153,6 +156,8 @@ export function Dashboard({ name, onExpired }: { name: string, onExpired: () => 
     {feedback}
     {failed && <button className="quiet" onClick={load}>Try again</button>}
     {controls(current)}
+    <Suspense fallback={<p>Opening editor…</p>}><Editor key={current.id} id={current.id} title={current.title} name={name}/></Suspense>
+    {current.role === 'owner' && <Sharing key={'share-'+current.id} id={current.id}/>}
   </>
 
   return <>
@@ -164,6 +169,8 @@ export function Dashboard({ name, onExpired }: { name: string, onExpired: () => 
       </div>
     </div>
     {feedback}
+    {Object.keys(sessionStorage).filter(k=>k.startsWith('folio-draft:'+name+':')).map(key=><details key={key}><summary>Local recovery draft</summary>
+      <textarea aria-label="Local recovery draft" readOnly value={sessionStorage.getItem(key) ?? ''}/></details>)}
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
     {!!rows?.length && <ul className="documents">{rows.map(doc => <li key={doc.id}>
