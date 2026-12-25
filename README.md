@@ -56,7 +56,7 @@ PostgreSQL stores document metadata, sharing grants, discussions and accepted te
 - **Offline work.** Open a document online first. A service worker caches the interface and IndexedDB stores the local replica and pending edit IDs. Reopen it in the same browser profile and origin while the session is valid. Text editing and Markdown export work offline. Comments, sharing and versions require a connection. Clearing site data can erase unsynced changes.
 - **Reconnect.** The server checks the session, role and latest restore ID. Yjs state vectors identify missing insertions. Updates also carry deletion information, since deleting text alone does not advance an insertion clock. Reapplying the same update leaves the text unchanged. Acknowledgements clear the corresponding pending edits.
 - **Conflicts.** If the starting text is `ABCDE`, one person inserts `X` after `A` and another deletes `D` offline, both copies converge to `AXBCE`. Stable item IDs keep the deletion attached to the intended text. Simultaneous insertions both survive in a deterministic order. Writers may still need to edit the resulting wording.
-- **Recovery.** If editing access is lost or a restore supersedes pending work, Folio isolates the unsynced text in a copyable local recovery draft. It does not automatically overwrite the restored document.
+- **Recovery.** If editing access is lost or a restore supersedes pending work, Folio isolates the unsynced text in a copyable local recovery draft. Choose **View draft** in the sync banner to copy the text. If the document is no longer accessible, find the banner on Your Documents.
 
 See the [architecture and database relationships](ARCHITECTURE.md) and [worked synchronization example](docs/sync/README.md).
 

@@ -26,7 +26,7 @@ Use a fresh shared document with Edit permission for B. For a manual disconnect,
 1. Both profiles open the same saved text `ABCDE`. Wait for **Saved** in both.
 2. Take B offline and check the banner. B deletes `D` and sees `ABCE` with pending work. A inserts `X` after `A` and sees `AXBCDE`.
 3. Reconnect B. Both should converge to `AXBCE` and return to Saved. Reopen the document to confirm persistence.
-4. Repeat with a different local edit. This time A revokes B’s only editing link before B reconnects. B should find the pending text in a **Local recovery draft**. A’s document should remain unchanged.
+4. Repeat with a different local edit. This time A revokes B’s only editing link before B reconnects. B should select **View draft** in the sync banner to see the pending text. If B loses all access, the banner appears on Your Documents. A’s document should remain unchanged.
 
 The automated offline suite also closes and relaunches a persistent browser while offline. A private window can discard local storage on close. Keep the same origin, profile and unexpired session.
 

@@ -66,6 +66,7 @@ try {
     await page.getByRole('button',{name:title,exact:true}).click()
     await expect(content(page)).toContainText('Shared baseline.')
     await saved(page)
+    await expect(page.locator('.offline-banner button')).toHaveCount(0)
     await disconnect(page)
     await append(page,' Offline '+scenario+'.')
     await expect(page.locator('.save-state').filter({hasText:/[1-9]\d* pending/})).toBeVisible()
@@ -94,8 +95,12 @@ try {
       for(const fragment of ['Shared baseline.','Offline merge.','Online update.'])assert.equal(text.split(fragment).length,2)
       await expect(page.locator('.save-state').filter({hasText:/[1-9]\d* pending/})).toHaveCount(0)
     }else{
-      const recovery=page.locator('textarea[aria-label="Recovered text"]')
-      await expect.poll(()=>recovery.evaluateAll(fields=>fields.map(f=>f.value))).toContain('Shared baseline. Offline '+scenario+'.')
+      const banner=page.locator(scenario==='revoke'?'.library .offline-banner':'.writing-room .offline-banner')
+      const recovery=banner.getByLabel('Recovered text')
+      await banner.getByRole('button',{name:'View draft',exact:true}).click()
+      await expect(recovery).toHaveValue('Shared baseline. Offline '+scenario+'.')
+      await banner.getByRole('button',{name:'Hide draft',exact:true}).click()
+      await expect(recovery).toHaveCount(0)
       if(scenario==='downgrade'){
         await expect(page.locator('.role-pill[data-status=Saved]').filter({hasText:'viewer'})).toBeVisible()
         await expect(content(page)).not.toContainText('Offline downgrade.')

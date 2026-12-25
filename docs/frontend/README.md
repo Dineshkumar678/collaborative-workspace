@@ -14,7 +14,7 @@ The toolbar, sidebar and dialogs share one editor session.
 
 | Surface | Behaviour |
 | --- | --- |
-| Dashboard | Show [all owned and joined documents](../backend/README.md#dashboard-list-size) once each. Search and paginate the results locally, ten per page. Use List for the full metadata view. Display the [most recently updated documents first](../backend/README.md#dashboard-ordering), preserving the server’s tie-breaking order. Show an empty state when the list is empty. Show effective role, owner, last edit and online participants from the [first REST response](../backend/README.md#first-dashboard-load). Share [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) across all rows. A [presence change](../backend/README.md#dashboard-presence-updates) triggers a refresh of the authorized list. An empty list clears its avatars. On reconnect, let the [server rebuild subscriptions](../backend/README.md#dashboard-subscriptions) and refresh participant lists. The browser sends no document IDs to subscribe. Allow private creation, owner rename and confirmed owner deletion. Duplicate titles are valid |
+| Dashboard | Show [all owned and joined documents](../backend/README.md#dashboard-list-size) once each. Search and paginate the results locally, ten per page. When there are multiple pages, the page controls stay at the bottom while the documents scroll. Use List for the full metadata view. Display the [most recently updated documents first](../backend/README.md#dashboard-ordering), preserving the server’s tie-breaking order. Show an empty state when the list is empty. Show effective role, owner, last edit and online participants from the [first REST response](../backend/README.md#first-dashboard-load). Share [one WebSocket per dashboard tab](../backend/README.md#dashboard-connections) across all rows. A [presence change](../backend/README.md#dashboard-presence-updates) triggers a refresh of the authorized list. An empty list clears its avatars. On reconnect, let the [server rebuild subscriptions](../backend/README.md#dashboard-subscriptions) and refresh participant lists. The browser sends no document IDs to subscribe. Allow private creation, owner rename and confirmed owner deletion. Duplicate titles are valid |
 | Link entry | Preview the link role. Keep the intended destination through sign-in. Join once and open the document. Handle a revoked link without opening stale content |
 | Editor | CodeMirror 6 editing plain Markdown, named cursors, matching avatar colours, connection status, role badge and permitted actions |
 | Discussion panel | Select a passage, then choose Add comment to open the composer. Comments and replies are limited to 2,000 characters. Show the [author’s display name](../database/README.md#comment-authorship) and [posting time](../database/README.md#comment-timestamps) for each message. Show quoted text, resolved state and orphaned status. Follow the opening message with [oldest-first replies](../database/README.md#reply-display-order). Place late arrivals in ID order. Show Resolve on open threads according to [current permissions](../access/README.md#thread-resolution-permissions). Refresh controls when the role changes. Omit individual comment deletion controls |
@@ -30,7 +30,7 @@ Disable New document and guard against repeated submissions until the request fi
 
 ### Renaming a document
 
-Only owners can rename. The inline input replaces the title. Save and Cancel are disabled during the request. After [server confirmation](../backend/README.md#renaming-a-document), show the returned title. Report errors and refresh after a lost response.
+Only owners can rename. The inline input replaces the title. Enter or clicking outside saves a changed title. Escape cancels. A blank title reverts to the existing name. After [server confirmation](../backend/README.md#renaming-a-document), show the returned title. Report errors and refresh after a lost response.
 
 When [another tab renames a document](../backend/README.md#renames-in-other-tabs), reuse the list refresh and update the matching row and editor heading by ID. Keep the editor mounted so that local edits, cursor position and undo history survive.
 
@@ -38,7 +38,7 @@ When [another tab renames a document](../backend/README.md#renames-in-other-tabs
 
 [Deleting a document](../backend/README.md#deletion-in-an-open-editor) closes its editor connection with code `4003`. The client stops syncing and isolates pending changes. The dashboard refresh removes the inaccessible document.
 
-If the tab [missed the closure](../backend/README.md#missed-deletion-event), reconnect checks the current grant. Expand **Local recovery draft** to copy pending text. A temporary network failure and an expired session have separate retry and sign-in paths.
+If the tab [missed the closure](../backend/README.md#missed-deletion-event), reconnect checks the current grant. Select **View draft** on Your Documents to copy pending text. A temporary network failure and an expired session have separate retry and sign-in paths.
 
 ### Relative edit times
 
@@ -98,6 +98,8 @@ Distinguish local persistence failures from ordinary offline editing. Do not rea
 
 ## Sprint 7 offline editing
 
+Screen 9 uses one banner for offline editing and recovery. If unsynced changes cannot merge, **View draft** expands the saved text inside the affected document’s banner. It stays read-only and separate from the shared text. **Hide draft** collapses it without deleting it. When the document disappears from the authorized list, recovery remains available on Your Documents.
+
 The service worker caches the shell, JavaScript, CSS, fonts and logo. REST and WebSocket traffic goes to the server. After an offline restart the dashboard uses the last list for the unexpired cached account. The editor loads its IndexedDB replica before opening a socket.
 
 ## Screen guide acceptance checks
@@ -124,7 +126,7 @@ The quoted passage links back to its current Yjs range. Orphaned threads show th
 
 Dashboard filters the existing list by case-insensitive title before slicing it into pages of ten. A search starts at page one. When access or deletion changes the page count, navigation stays within the remaining pages. Home returns to the dashboard with the existing search and page. The editor sidebar still offers every accessible document.
 
-Owners can choose Rename from the row menu or click the editor toolbar title. The same inline input replaces the title in either location. Enter submits the existing PATCH request and Escape cancels it.
+Owners can choose Rename from the row menu or click the editor toolbar title. The same inline input replaces the title in either location. Enter or leaving the field submits a changed title. Escape cancels.
 
 ## Screen 5 · Undo, redo and export
 

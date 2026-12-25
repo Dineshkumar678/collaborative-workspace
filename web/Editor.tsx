@@ -3,6 +3,7 @@ import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
 import { acknowledge, isolate, readReplica, record } from './offline'
+import {SyncBanner,type RecoveryDraft} from './SyncBanner'
 import {offlineMarks} from './offlineMarks'
 import { Participants,type Participant } from './Participants'
 import { Sharing } from './Sharing'
@@ -29,6 +30,7 @@ interface EditorProps {
   updatedAt:string
   titleControl:ReactNode
   sidebar:ReactNode
+  drafts:RecoveryDraft[]
   feedback:ReactNode
 }
 type Panel='comments'|'history'|'share'|'documents'
@@ -93,7 +95,7 @@ function SaveBadge({status,role,editable,pending}:{status:string,role:string,edi
   </div>
 }
 
-export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:EditorProps) {
+export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback,drafts}:EditorProps) {
   const [panel,setPanel]=useState<Panel>()
   const [count,setCount]=useState(0)
   const [lastSaved,setLastSaved]=useState(()=>Date.parse(updatedAt))
@@ -439,8 +441,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
       </div>
     </div>
-    {status==='Offline' && !storageError && editable &&
-      <div className="offline-banner" role="status">You are offline. Keep editing. Changes sync when you reconnect.</div>}
+    <SyncBanner offline={status==='Offline' && !storageError && editable} drafts={drafts}/>
     {role==='viewer' && <div className="viewer-banner">You have view access. Ask the owner for edit or comment access.</div>}
     <div className="room-body">
       <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={event=>{

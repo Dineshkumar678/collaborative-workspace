@@ -124,8 +124,8 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
   .editing-tools button:is([aria-label=Undo],[aria-label=Redo]) { padding-inline:9px }
 }
 
-.writing-room .offline-banner,.viewer-banner { padding:12px 20px; font-size:15px; font-weight:600; border:0; border-radius:0 }
-.writing-room .offline-banner { background:#fff6dc; color:#875100 }
+.offline-banner,.viewer-banner { padding:12px 20px; font-size:15px; font-weight:600; border:0; border-radius:0 }
+.offline-banner { background:#fff6dc; color:#875100 }
 .viewer-banner { background:var(--mint); color:var(--accent-deep) }
 .role-pill { padding:5px 14px; border:1px solid var(--line); border-radius:22px; font-weight:600; font-size:15px; text-transform:capitalize }
 .offline-edit { background:#fff1b9; border-bottom:2px solid #e2ae20 }
@@ -136,7 +136,7 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
 .writing-page .edit-rejected { align-self:flex-start; padding:10px 16px; background:#fdecef; border-radius:9px; border:1px solid #f8bdc7; color:#ba1937; font-weight:600 }
 .save-state[data-status=Offline] { font-variant-numeric:tabular-nums; min-width:13em; padding-inline:6px; text-align:center }
 @media(max-width:800px){
- .writing-room .offline-banner,.viewer-banner { padding:9px 14px; font-size:14px }
+ .offline-banner,.viewer-banner { padding:9px 14px; font-size:14px }
  .role-pill { font-size:13px; padding:5px 9px }
  .sync-stages { gap:4px }
  .sync-stages span { padding:3px 7px }
@@ -161,3 +161,9 @@ main .workspace:has(.writing-room) { padding:0; border:0; width:100%; min-width:
   }
   .comments .thread:hover { border-color:var(--edge); box-shadow:0 4px 12px #1936300d }
 }
+
+.offline-banner { max-height:38dvh; overflow:auto; flex:none }
+.sync-notice { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px }
+.sync-notice button { width:auto; padding:3px 0; background:transparent; color:inherit; text-decoration:underline; text-underline-offset:3px }
+.sync-drafts p { font-weight:400; margin:6px 0 }
+.sync-drafts textarea { display:block; width:100%; min-height:90px; margin:6px 0; padding:9px; color:var(--ink); font:400 16px/1.4 var(--font); border:1px solid #e6c77d; border-radius:8px; resize:vertical }

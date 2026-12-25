@@ -1,5 +1,6 @@
 import {Brand} from './Brand'
 import { type ReactNode, useId, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {SyncBanner} from './SyncBanner'
 import {ConfirmModal} from './Modal'
 import { useDashboardEvents } from './useDashboardEvents'
 import type { DocumentSummary } from '../server/documents'
@@ -196,20 +197,29 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   }
   function controls(doc: DocumentSummary,sidebar=false) {
     if (doc.role !== 'owner') return null
-    if (renaming === doc.id && sidebar===sidebarRename) return <form className="rename" onSubmit={event => {
-      event.preventDefault()
-      void save('PATCH', doc.id)
-    }}>
-      <input aria-label="Document title" autoFocus
-        onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setRenaming(undefined);setMessage('')}}} value={draft} disabled={saving}
-        onFocus={event => event.currentTarget.select()} onChange={event => setDraft(event.target.value)} />
-      <button type="submit" aria-label="Save" title="Save (Enter)" disabled={saving || !draft.trim() || [...draft.trim()].length > 255}>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>
-      </button>
-      <button type="button" aria-label="Cancel" title="Cancel (Escape)" disabled={saving}
-        onClick={() => {setRenaming(undefined);setMessage('')}}>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
+    if (renaming === doc.id && sidebar===sidebarRename) return <form className="rename"
+      onSubmit={event=>{
+        event.preventDefault()
+        event.currentTarget.querySelector('input')?.blur()
+      }}>
+      <input aria-label="Document title" autoFocus value={draft} disabled={saving}
+        onKeyDown={event=>{
+          if(event.key==='Escape' && !event.nativeEvent.isComposing){
+            event.stopPropagation()
+            setRenaming(undefined)
+            setMessage('')
+          }
+        }}
+        onBlur={()=>{
+          const title=draft.trim()
+          if(!title || title===doc.title) return setRenaming(undefined)
+          if([...title].length>255){
+            setMessage('Use at most 255 characters for the document title.')
+            return
+          }
+          void save('PATCH',doc.id)
+        }}
+        onFocus={event=>event.currentTarget.select()} onChange={event=>setDraft(event.target.value)} />
     </form>
     return <div className="document-actions">
       <button disabled={saving || !!renaming} onClick={()=>beginRename(doc,sidebar)}>
@@ -234,24 +244,30 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
   const pages=Math.max(1,Math.ceil(matches.length/pageSize))
   const activePage=Math.min(page,pages)
   const offset=(activePage-1)*pageSize
+  const libraryScroll=useRef<HTMLDivElement>(null)
+  useEffect(()=>{libraryScroll.current?.scrollTo(0,0)},[activePage])
   const visible=matches.slice(offset,offset+pageSize)
   useEffect(()=>{
     if(rows)setPage(previous=>Math.min(previous,pages))
     if(!selected && renaming && !visible.some(doc=>doc.id===renaming))setRenaming(undefined)
   },[rows,pages,selected,renaming,activePage,filter])
   const target=rows?.find(doc=>doc.id===deleting && doc.role==='owner')
+  // Older sessions stored drafts in sessionStorage before IndexedDB recovery.
+  const legacyPrefix='folio-draft:'+name+':'
+  const drafts=[...localDrafts,...Object.keys(sessionStorage)
+    .filter(key=>key.startsWith(legacyPrefix))
+    .map(key=>({key,id:key.slice(legacyPrefix.length),text:sessionStorage.getItem(key) ?? ''}))]
   const feedback = <>
     {target && <ConfirmModal heading="Delete document?" action="Delete document" danger
       close={()=>setDeleting(undefined)} confirm={()=>{setDeleting(undefined);void save('DELETE',target.id)}}>
       This permanently deletes <strong>“{target.title}”</strong> for everyone. This cannot be undone.
     </ConfirmModal>}
-    {localDrafts.map(d=><details key={d.key}><summary>Local recovery draft</summary><textarea aria-label="Recovered text" readOnly value={d.text}/></details>)}
     {message && <p role="alert">{message}</p>}
     {failed && <p role="alert">{rows ? 'Couldn’t refresh. This list may be outdated.' : 'Couldn’t load your documents.'}</p>}
     {busy && !rows && <p role="status">Loading documents…</p>}
   </>
   if (current) return <Suspense fallback={<p>Opening editor…</p>}>
-    <Editor key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
+    <Editor drafts={drafts.filter(d=>d.id===current.id)} key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
       titleControl={<>
         <button className="editor-home" aria-label="Home" title="Home" disabled={saving} onClick={home}>
           <Brand compact/>
@@ -292,11 +308,11 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
         <button onClick={signOut}>Sign out</button>
       </Popup>
     </div>
+    <div className="library-scroll" ref={libraryScroll}>
     <div className="library-body">
     {failed && <button className="quiet" onClick={load}>Try again</button>}
     {feedback}
-    {Object.keys(sessionStorage).filter(k=>k.startsWith('folio-draft:'+name+':')).map(key=><details key={key}><summary>Local recovery draft</summary>
-      <textarea aria-label="Local recovery draft" readOnly value={sessionStorage.getItem(key) ?? ''}/></details>)}
+    {rows && <SyncBanner drafts={drafts.filter(d=>!rows.some(doc=>doc.id===d.id))}/>}
     {rows?.length === 0 && <div className="empty"><p>Your document list is empty.</p>
       <span>Create a private document to get started.</span></div>}
     {!!rows?.length && <>
@@ -356,12 +372,13 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
           </div>
         </li>
       })}</ul>
-      {pages>1 && <nav className="pagination" aria-label="Document pages">
+    </>}
+    </div>
+    </div>
+    {pages>1 && <nav className="pagination" aria-label="Document pages">
         <button disabled={activePage===1 || saving} onClick={()=>setPage(activePage-1)}>Previous</button>
         <span aria-live="polite">Page {activePage} of {pages}</span>
         <button disabled={activePage===pages || saving} onClick={()=>setPage(activePage+1)}>Next</button>
-      </nav>}
-    </>}
-    </div>
+    </nav>}
   </div>
 }
