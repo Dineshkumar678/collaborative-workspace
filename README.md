@@ -24,9 +24,13 @@ Try signing in as Ravi in one browser and ravi in a separate private window. The
 
 Before Express listens, [node-pg-migrate](server/migrate.ts) applies pending [users](migrations/001_create_users.sql), [documents](migrations/002_create_documents.sql) and [document grants](migrations/003_create_document_grants.sql) migrations in order. Migrations use the connection’s active PostgreSQL schema, which is `folio_app` on Cloud SQL. The database role needs permission to create tables and indexes in that schema. Each SQL file commits with its own entry in `schema_migrations`. A failure blocks startup and preserves earlier commits. After a successful migration, make corrections in a new numbered SQL file.
 
-This release starts with empty UUIDv7 accounts. An existing `workspace_users` table stays untouched. Old cookies lead to sign-in again. After sign-in, the dashboard reads owned and joined documents from PostgreSQL. New accounts start with an empty list. On **Your documents**, choose **+ New document** to create a private document. Open a document by selecting its title. Owners can use the row’s **⋯** menu to rename or delete it. The account initial opens Refresh and Sign out. The details screen shows the owner and title. Rename the document, return to the dashboard and open a second tab to see metadata updates. Only the owner can rename or permanently delete a document. The browser asks for confirmation before deleting it.
+This release starts with empty UUIDv7 accounts. An existing `workspace_users` table stays untouched. Old cookies lead to sign-in again. After sign-in, the dashboard reads owned and joined documents from PostgreSQL. New accounts start with an empty list. On **Your documents**, choose **+ New document** to create a private document. Open a document by selecting its title. Owners can use the row’s **⋯** menu to rename or delete it. The account initial opens Refresh and Sign out. Inside the editor, owners can also select the toolbar title to rename or delete the document. Rename the document, return to the dashboard and open a second tab to see metadata updates. Only the owner can rename or permanently delete a document. The browser asks for confirmation before deleting it.
 
 Open a document, choose **Share**, select a role and create a link. Open it in a separate browser profile, preview the role, sign in and join. Editors can type together, see named cursors and matching colored avatars, undo their own changes and export Markdown. Revoking a link removes that grant immediately. A second joined link can still grant access.
+
+### Editor and presence
+
+Choose **Documents** to return to the dashboard or select another document in the sidebar. On a phone, open the ☰ menu first. Colored initials match the named cursors. The footer lists everyone online and shows when the document was last saved. Check the save indicator before closing a tab. Use **Comments**, **History** or **Share** to open a panel and Escape to close it. Only owners can share.
 
 ## Verify
 
@@ -78,6 +82,6 @@ Select a passage with the mouse or keyboard to open its comment box. The editor 
 
 ## Sprint 6 version history
 
-Open **Version history** to preview a saved version. Owners and editors can save a named version or restore a preview. Restoring keeps the previous head in history and refreshes connected editors. A disconnected writer who missed a restore gets a fresh replica and can copy pending text from the dashboard recovery draft.
+Open **History** to preview a saved version. Owners and editors can save a named version or restore a preview. Restoring keeps the previous head in history and refreshes connected editors. A disconnected writer who missed a restore gets a fresh replica and can copy pending text from the dashboard recovery draft.
 
 After 30 seconds without edits, the running service checkpoints pending updates. Continuous editing triggers a fallback at 1,000 accepted update messages. An instance that stops before its timer fires leaves those updates in PostgreSQL. On startup it schedules unfinished checkpoints again. Compaction saves a complete Yjs document and deletes covered updates in one transaction.

@@ -2,9 +2,8 @@ import {useEffect,useState} from 'react'
 import {request} from './Sharing'
 
 interface Version {id:string,label:string|null,author:string|null,at:string,source:string|null}
-export function History({id,role,revision,saved}:{id:string,role:string,revision:number,saved:boolean}){
+export function History({id,role,revision,saved,open}:{open:boolean,id:string,role:string,revision:number,saved:boolean}){
   const path='documents/'+id+'/versions'
-  const [open,setOpen]=useState(false)
   const [rows,setRows]=useState<Version[]>([])
   const [label,setLabel]=useState('')
   const [preview,setPreview]=useState<{id:string,text:string}>()
@@ -22,7 +21,7 @@ export function History({id,role,revision,saved}:{id:string,role:string,revision
     setBusy(true);setError('')
     try{await work();setRefresh(v=>v+1)}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  return <section><button className="quiet" aria-expanded={open} onClick={()=>setOpen(!open)}>Version history</button>
+  return <section>
     {open && <><h2>Version history</h2>
       {canEdit && <form onSubmit={e=>{e.preventDefault();void action(async()=>{await request(path,'POST',{label});setLabel('')})}}>
         <label>Version name<input value={label} onChange={e=>setLabel(e.target.value)}/></label>

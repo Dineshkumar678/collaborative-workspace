@@ -83,11 +83,16 @@ try{
     await result('Typing → remote text ('+word+')',await guest.evaluate(()=>window.guideInput),1000)
   }
   await expect(observerText).toContainText('one two three')
+  const cursor=owner.locator('.cm-ySelectionInfo').filter({hasText:guestName})
+  await expect(cursor).toHaveCSS('opacity','1')
+  await expect(cursor).toBeInViewport()
+  await expect(owner.locator('footer')).toContainText(guestName)
   await editor.press('Home')
   await editor.press('Shift+ArrowRight')
   await expect(guest.getByLabel('Discussion message')).toBeVisible()
   await guest.getByLabel('Discussion message').fill('Selection opened the discussion')
   await guest.getByRole('button',{name:'Post message'}).click()
+  await owner.getByRole('button',{name:/Comments/}).click()
   await expect(owner.getByText('Selection opened the discussion')).toBeVisible()
 
   await observe(owner,'leave',guestName)

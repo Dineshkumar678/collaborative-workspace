@@ -24,8 +24,7 @@ export function Invitation({active,joined}:{active:boolean,joined:(id:string)=>v
 }
 
 interface Link {id:string,role:string,created_at:string}
-export function Sharing({id}:{id:string}) {
-  const [open,setOpen] = useState(false)
+export function Sharing({id,open}:{id:string,open:boolean}) {
   const [links,setLinks] = useState<Link[]>([])
   const [role,setRole] = useState('viewer')
   const [issued,setIssued] = useState('')
@@ -37,7 +36,10 @@ export function Sharing({id}:{id:string}) {
     try { await action(); setLinks(await request(path)) } catch(e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
-  return <section><button className="quiet" onClick={() => {setOpen(!open); if (!open) void run(async()=>{})}}>Share</button>
+  useEffect(()=>{
+    if(open) void run(async()=>{})
+  },[open,path])
+  return <section>
     {open && <><h2>Sharing links</h2>
       <label>Link role <select value={role} onChange={e=>setRole(e.target.value)}>
         {['viewer','commenter','editor'].map(r=><option key={r}>{r}</option>)}</select></label>

@@ -3,8 +3,8 @@ import {request} from './Sharing'
 
 export interface Selection {start:string,end:string,quote:string}
 interface Thread extends Selection {id:string,resolved:boolean,mine:boolean,messages:{id:string,body:string,author:string,at:string}[]}
-interface Props {id:string,role:string,revision:number,selection:Selection|null,dismiss:()=>void,locate:(t:Selection,jump?:boolean)=>boolean}
-export function Discussions({id,role,revision,selection,dismiss,locate}:Props) {
+interface Props {onCount:(count:number)=>void,id:string,role:string,revision:number,selection:Selection|null,dismiss:()=>void,locate:(t:Selection,jump?:boolean)=>boolean}
+export function Discussions({onCount,id,role,revision,selection,dismiss,locate}:Props) {
   const path='documents/'+id+'/threads'
   const [threads,setThreads]=useState<Thread[]>([])
   const [body,setBody]=useState('')
@@ -14,9 +14,9 @@ export function Discussions({id,role,revision,selection,dismiss,locate}:Props) {
   const [refresh,setRefresh]=useState(0)
   useEffect(()=>{
     let active=true
-    request(path).then(rows=>{if(active)setThreads(rows)}).catch(()=>{if(active)setError('Unable to load discussions.')})
+    request(path).then(rows=>{if(active){setThreads(rows);onCount(rows.filter((t:Thread)=>!t.resolved).length)}}).catch(()=>{if(active)setError('Unable to load discussions.')})
     return ()=>{active=false}
-  },[path,revision,refresh])
+  },[path,revision,refresh,onCount])
   const write=role==='commenter'||role==='editor'||role==='owner'
   const activeTarget=target ?? selection
   async function submit(url:string,data:object) {
@@ -24,7 +24,7 @@ export function Discussions({id,role,revision,selection,dismiss,locate}:Props) {
     try {await request(url,'POST',data);setTarget(null);dismiss();setBody('');setRefresh(v=>v+1)}
     catch(e){setError((e as Error).message)} finally {setBusy(false)}
   }
-  return <section><h2>Discussions</h2>
+  return <section><h2>Comments</h2>
     {activeTarget && write && <form onSubmit={e=>{e.preventDefault();void submit(typeof activeTarget==='string'?path+'/'+activeTarget+'/replies':path,typeof activeTarget==='string'?{body}:{...activeTarget,body})}}>
       {typeof activeTarget!=='string' && <blockquote>{activeTarget.quote}</blockquote>}
       <label>Discussion message<textarea value={body} onChange={e=>{setTarget(activeTarget);setBody(e.target.value)}}/></label>

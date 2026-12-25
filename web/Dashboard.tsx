@@ -4,7 +4,7 @@ import type { DocumentSummary } from '../server/documents'
 
 import {cachedList,draftsFor,reconcile} from './offline'
 import './dashboard.css'
-import { Sharing } from './Sharing'
+import './editor.css'
 const Editor = lazy(async () => ({default:(await import('./Editor')).Editor}))
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
@@ -182,16 +182,24 @@ export function Dashboard({ name, onExpired, initial, signOut }: { signOut:()=>v
     {failed && <p role="alert">{rows ? 'Couldn’t refresh. This list may be outdated.' : 'Couldn’t load your documents.'}</p>}
     {busy && !rows && <p role="status">Loading documents…</p>}
   </>
-  if (current) return <>
-    <button className="quiet back" disabled={saving} onClick={() => { setRenaming(undefined); setSelected(undefined) }}>← All documents</button>
-    <h1>{current.title}</h1>
-    <p>Owned by {current.owner.displayName} · Last edited <time dateTime={current.updatedAt}>{lastEdit(current.updatedAt, now)}</time></p>
-    {feedback}
-    {failed && <button className="quiet" onClick={load}>Try again</button>}
-    {controls(current)}
-    <Suspense fallback={<p>Opening editor…</p>}><Editor key={current.id} id={current.id} title={current.title} name={name}/></Suspense>
-    {current.role === 'owner' && <Sharing key={'share-'+current.id} id={current.id}/>}
-  </>
+  if (current) return <Suspense fallback={<p>Opening editor…</p>}>
+    <Editor key={current.id} id={current.id} title={current.title} name={name} updatedAt={current.updatedAt}
+      titleControl={current.role==='owner' ?
+        <Popup label="Document actions" icon={current.title}>{!renaming && controls(current)}</Popup> :
+        <strong title={current.title}>{current.title}</strong>}
+      sidebar={<>
+        <button aria-label="All documents" className="all-documents" disabled={saving}
+          onClick={()=>{setRenaming(undefined);setSelected(undefined)}}>Documents</button>
+        {rows?.map(doc=><button key={doc.id} title={doc.title} aria-current={doc.id===current.id?'page':undefined}
+          disabled={saving} onClick={()=>{setRenaming(undefined);setSelected(doc.id)}}>{doc.title}</button>)}
+        <button className="create-document" disabled={saving || busy || !!renaming} onClick={()=>save('POST')}>+ New document</button>
+      </>}
+      feedback={<>
+        {feedback}
+        {failed && <button className="quiet" onClick={load}>Try again</button>}
+        {renaming===current.id && controls(current)}
+      </>}/>
+  </Suspense>
 
   return <div className="library">
     <div className="library-bar">

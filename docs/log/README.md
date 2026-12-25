@@ -151,3 +151,7 @@ The centered Folio sign-in card follows page 2 of the guide. An active-name erro
 ## Screen 2 · Documents
 
 Matched the page 3 document dashboard, with an account menu and responsive rows. Only owners see Rename and Delete. Other roles can open the document through its title or the row menu.
+
+## Screen 3 · Editor and presence
+
+Updated the editor using page 4 of the screen guide. Added the document sidebar, compact toolbar, named caret labels, online list and relative save time. Browser checks cover long text at seven widths from 320 to 1440 px, navigation, cursor visibility and presence.

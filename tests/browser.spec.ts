@@ -118,6 +118,7 @@ test('owner renames a private document and another account cannot change it', as
   const headers = {'X-Workspace':'1'}
   expect((await other.request.patch(url, {headers, data:{title:'Forbidden'}})).status()).toBe(403)
   expect((await page.request.patch(url, {headers, data:{title:'   '}})).status()).toBe(400)
+  await page.getByRole('button',{name:'Document actions'}).click()
   await page.getByRole('button', {name:'Rename'}).click()
   await page.getByLabel('Document title').fill('  Budget report  ')
   await page.getByRole('button', {name:'Save'}).click()
@@ -134,9 +135,11 @@ test('deletion requires confirmation and persists across reload', async ({page})
   await page.getByRole('button', {name:'New document'}).click()
   const remove = page.getByRole('button', {name:'Delete'})
   page.once('dialog', dialog => dialog.dismiss())
+  await page.getByRole('button',{name:'Document actions'}).click()
   await remove.click()
   await expect(page.getByRole('heading', {name:'Untitled document',exact:true})).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button',{name:'Document actions'}).click()
   await remove.click()
   await expect(page.getByText('Your document list is empty.')).toBeVisible()
   await page.reload()
@@ -171,11 +174,13 @@ test('a second dashboard tab follows create, rename and deletion', async ({page,
   await expect(other.getByText('Your document list is empty.')).toBeVisible()
   await page.getByRole('button', {name:'New document'}).click()
   await expect(other.getByText('Untitled document')).toBeVisible()
+  await page.getByRole('button',{name:'Document actions'}).click()
   await page.getByRole('button', {name:'Rename'}).click()
   await page.getByLabel('Document title').fill('Updates')
   await page.getByRole('button', {name:'Save'}).click()
   await expect(other.getByText('Updates')).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button',{name:'Document actions'}).click()
   await page.getByRole('button', {name:'Delete'}).click()
   await expect(other.getByText('Your document list is empty.')).toBeVisible()
 })
@@ -294,7 +299,10 @@ test('idle snapshot, named preview and restore preserve the replaced head',async
   const row=page.getByRole('listitem').filter({hasText:'First review'})
   await row.getByRole('button',{name:'Preview'}).click()
   await expect(page.locator('pre')).toHaveText('First draft')
-  await content.fill('Second draft')
+  await page.getByLabel('Close panel').click()
+  await content.press('Control+End')
+  await page.keyboard.insertText(' amended')
+  await page.getByRole('button',{name:'Version history'}).click()
   await expect(page.getByText('owner · Saved')).toBeVisible()
   page.once('dialog',d=>d.accept())
   await page.getByRole('button',{name:'Restore version'}).click()
@@ -304,7 +312,7 @@ test('idle snapshot, named preview and restore preserve the replaced head',async
   await expect(content).toHaveText('First draft')
   await page.getByRole('button',{name:'Version history'}).click()
   await page.getByRole('listitem').filter({hasText:'Automatic save'}).first().getByRole('button',{name:'Preview'}).click()
-  await expect(page.locator('pre')).toHaveText('Second draft')
+  await expect(page.locator('pre')).toHaveText('First draft amended')
 })
 
 test('dashboard keeps long titles, participant lists and menus within the viewport',async({page})=>{
@@ -350,4 +358,39 @@ test('owner can rename and delete from the dashboard menu',async({page})=>{
   page.once('dialog',dialog=>dialog.accept())
   await page.getByRole('button',{name:'Delete',exact:true}).click()
   await expect(page.getByText('Your document list is empty.')).toBeVisible()
+})
+
+test('editor fits long titles, participant names and unbroken text',async({page})=>{
+  const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const headers={'X-Workspace':'1'}
+  await page.goto(base)
+  const name='Contributor-'+randomUUID()
+  await page.request.post(base+'/api/session',{headers,data:{displayName:name}})
+  const {id}=await (await page.request.post(base+'/api/documents',{headers})).json()
+  const path=base+'/api/documents/'+id
+  try {
+    const title='W'.repeat(120)
+    expect((await page.request.patch(path,{headers,data:{title}})).ok()).toBeTruthy()
+    await page.reload()
+    await page.getByRole('button',{name:title,exact:true}).click()
+    await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    await page.getByLabel('Document content').fill('M'.repeat(500))
+    await expect(page.locator('footer')).toContainText(name)
+    for(const width of [320,360,430,768,810,960,1440]){
+      await page.setViewportSize({width,height:700})
+      await expect(page.getByRole('button',{name:'Share',exact:true})).toBeInViewport()
+      await expect(page.locator('footer time')).toBeInViewport()
+      const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.writing-page,.editing-bar,.editing-tools,footer,.cm-scroller')]
+        .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className))
+      expect(overflow,'width '+width).toEqual([])
+      if(width<=800)await page.getByLabel('Show documents').click()
+      await expect(page.locator('.doc-nav [aria-current]')).toHaveText(title)
+      await page.locator('.doc-nav [aria-current]').click()
+    }
+    await page.getByRole('button',{name:'All documents'}).click()
+    await expect(page.getByRole('heading',{name:'Your documents'})).toBeVisible()
+  } finally {
+    await page.request.delete(path,{headers})
+    await page.request.delete(base+'/api/session',{headers})
+  }
 })

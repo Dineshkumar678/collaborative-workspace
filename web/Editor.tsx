@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap } from '@codemirror/commands'
 import { acknowledge, isolate, readReplica, record } from './offline'
 import { Participants,type Participant } from './Participants'
+import { Sharing } from './Sharing'
 import { History } from './History'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
@@ -19,7 +20,48 @@ const encode = (a: Uint8Array) => {
 const decode = (s:string) => Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 interface Presence {client:number,name:string,color:string,cursor:unknown}
 
-export function Editor({id,title,name}:{id:string,title:string,name:string}) {
+interface EditorProps {
+  id:string
+  title:string
+  name:string
+  updatedAt:string
+  titleControl:ReactNode
+  sidebar:ReactNode
+  feedback:ReactNode
+}
+type Panel='comments'|'history'|'share'|'documents'
+
+function savedTime(timestamp:number,now:number) {
+  const seconds=Math.max(0,Math.floor((now-timestamp)/1000))
+  if(seconds<5)return 'just now'
+  const format=new Intl.RelativeTimeFormat('en',{numeric:'auto'})
+  if(seconds<60)return format.format(-seconds,'second')
+  if(seconds<3600)return format.format(-Math.floor(seconds/60),'minute')
+  if(seconds<86400)return format.format(-Math.floor(seconds/3600),'hour')
+  return format.format(-Math.floor(seconds/86400),'day')
+}
+
+function UndoIcon(){
+  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 6l3 3 3-3M5 9a4.5 4.5 0 0 1 9 0"/>
+  </svg>
+}
+
+export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:EditorProps) {
+  const [panel,setPanel]=useState<Panel>()
+  const [count,setCount]=useState(0)
+  const [lastSaved,setLastSaved]=useState(()=>Date.parse(updatedAt))
+  const [now,setNow]=useState(Date.now)
+  const [canUndo,setCanUndo]=useState(false)
+  const [canRedo,setCanRedo]=useState(false)
+  function toggle(next:Panel){setPanel(old=>old===next?undefined:next)}
+  useEffect(()=>{
+    const tick=setInterval(()=>setNow(Date.now()),5000)
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setPanel(undefined)}
+    window.addEventListener('keydown',escape)
+    return ()=>{clearInterval(tick);window.removeEventListener('keydown',escape)}
+  },[])
+  useEffect(()=>setLastSaved(t=>Math.max(t,Date.parse(updatedAt))),[updatedAt])
   const host = useRef<HTMLDivElement>(null)
   const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
   const [status,setStatus] = useState('Connecting…')
@@ -38,16 +80,38 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     const text = doc.getText('body')
     const awareness = new Awareness(doc)
     const manager = new Y.UndoManager(text,{captureTimeout:1000})
+    function updateUndo(){
+      setCanUndo(manager.canUndo())
+      setCanRedo(manager.canRedo())
+    }
+    updateUndo()
+    manager.on('stack-item-added',updateUndo)
+    manager.on('stack-item-popped',updateUndo)
     const permission = new Compartment()
     const permissions = (write:boolean) => [EditorState.readOnly.of(!write),EditorView.editable.of(write), keymap.of(write ? yUndoManagerKeymap : [])]
     const view = new EditorView({parent:host.current!,extensions:[
       permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
       EditorView.contentAttributes.of({'aria-label':'Document content',tabindex:'0'}),
       EditorView.updateListener.of(update=>{
-        if(update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select')))
-          setSelectedPassage(actions.current?.selection() ?? null)
+        if(update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select'))){
+          const selection=actions.current?.selection() ?? null
+          setSelectedPassage(selection)
+          if(selection && roleName!=='viewer')setPanel('comments')
+        }
       })
     ]})
+    // Yjs positions the name at the caret, even at the end of a line.
+    const fitNames=()=>{
+      const edge=view.dom.getBoundingClientRect().right
+      for(const label of view.dom.querySelectorAll<HTMLElement>('.cm-ySelectionInfo')){
+        const x=label.parentElement!.getBoundingClientRect().left
+        label.style.left=Math.min(-1,edge-x-label.offsetWidth-2)+'px'
+      }
+    }
+    const cursorChanges=new MutationObserver(fitNames)
+    cursorChanges.observe(view.contentDOM,{childList:true,subtree:true,characterData:true})
+    const resize=new ResizeObserver(fitNames)
+    resize.observe(view.dom)
     actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString(),
       selection:()=>{
         const {from,to}=view.state.selection.main
@@ -76,6 +140,7 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     }
     function access(value:string) {
       roleName=value
+      if(value!=='owner')setPanel(previous=>previous==='share'?undefined:previous)
       writable = value==='owner' || value==='editor'
       setRole(value)
       if(!value || value==='viewer')setSelectedPassage(null)
@@ -135,11 +200,13 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
           if (dirty && writable) emit(Y.encodeStateAsUpdate(doc,decode(m.vector)))
           else if (!dirty) setStatus('Saved')
         } else if (m.type==='update') {
+          setLastSaved(Date.now())
           const update=decode(m.update)
           Y.applyUpdate(doc,update,remote)
           void persist(update).catch(()=>{})
         }
         else if (m.type==='ack' && m.seq===seq) {
+          setLastSaved(Date.now())
           const delivered=sent
           for(const token of delivered)outstanding.delete(token)
           dirty=outstanding.size>0
@@ -192,23 +259,57 @@ export function Editor({id,title,name}:{id:string,title:string,name:string}) {
     function offline(){if(ws && ws.readyState!==WebSocket.CLOSED)ws.close()}
     window.addEventListener('offline',offline)
     return ()=>{ window.removeEventListener('offline',offline); stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);if(ws){ws.onmessage=null;ws.close()}
+      cursorChanges.disconnect();resize.disconnect()
       view.destroy();manager.destroy();awareness.destroy();doc.destroy() }
   },[id,name,replica])
-  return <section><p aria-live="polite">{role} · {status}</p>
-    {status==='Offline' && !storageError && (role==='editor'||role==='owner') &&
-      <p className="offline-banner" role="status">You’re offline. Keep typing. Your changes stay on this device and sync when you reconnect with editing access.</p>}
-    {pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
-    {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
-    <Participants people={people}/>
-    <div className="editor" ref={host}/>
-    <div className="actions">{['owner','editor'].includes(role) && <>
-      <button className="quiet" onClick={()=>actions.current?.undo()}>Undo</button>
-      <button className="quiet" onClick={()=>actions.current?.redo()}>Redo</button></>}
-      <button className="quiet" onClick={()=>{
-        const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
-        const a=document.createElement('a');a.href=url;a.download=title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-      }}>Export Markdown</button></div>
-    {role && <History id={id} role={role} revision={historyRevision} saved={status==='Saved'}/>}
-    {role && <Discussions id={id} role={role} revision={discussionRevision} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>}
-  </section>
+  const editable=role==='editor'||role==='owner'
+  function download(){
+    const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
+    const link=document.createElement('a')
+    link.href=url
+    link.download=title+'.md'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+  return <div className="writing-room">
+    <div className="editing-bar">
+      <button className="drawer-toggle" aria-label="Show documents" aria-expanded={panel==='documents'} onClick={()=>toggle('documents')}>☰</button>
+      <div className="editing-title" title={title}>{titleControl}</div>
+      <Participants people={people}/>
+      <div className="save-state" data-status={status} aria-live="polite"><span className={editable?'sr-label':''}>{role} · </span>{status}</div>
+      <div className="editing-tools">
+        {editable && <>
+          <button aria-label="Undo" title="Undo" disabled={!canUndo} onClick={()=>actions.current?.undo()}><UndoIcon/></button>
+          <button aria-label="Redo" title="Redo" disabled={!canRedo} onClick={()=>actions.current?.redo()}><UndoIcon/></button>
+        </>}
+        <button aria-expanded={panel==='comments'} onClick={()=>toggle('comments')}>Comments {count}</button>
+        <button aria-label="Export Markdown" onClick={download}>Export</button>
+        <button aria-label="Version history" aria-expanded={panel==='history'} onClick={()=>toggle('history')}>History</button>
+        {role==='owner' && <button className="share-action" aria-expanded={panel==='share'} onClick={()=>toggle('share')}>Share</button>}
+      </div>
+    </div>
+    <div className="room-body">
+      <nav className="doc-nav" aria-label="Document list" data-open={panel==='documents'} onClick={()=>setPanel(undefined)}>{sidebar}</nav>
+      <div className="writing-page">
+        {feedback}
+        {status==='Offline' && !storageError && editable &&
+          <p className="offline-banner" role="status">You’re offline. Keep typing. Your changes stay on this device and sync when you reconnect with editing access.</p>}
+        {pendingCount>0 && <p role="status">{pendingCount} pending {pendingCount===1?'change':'changes'} on this device</p>}
+        {storageError && <p role="alert">Local storage unavailable. Export Markdown to keep a copy.</p>}
+        <h1>{title}</h1>
+        <div className="editor" ref={host}/>
+      </div>
+      {role && <aside hidden={!panel || panel==='documents'} className="room-panel">
+        <button className="quiet close-panel" aria-label="Close panel" onClick={()=>setPanel(undefined)}>×</button>
+        <div hidden={panel!=='comments'}>
+          <Discussions id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
+        </div>
+        <History id={id} role={role} revision={historyRevision} saved={status==='Saved'} open={panel==='history'}/>
+        {role==='owner' && <Sharing id={id} open={panel==='share'}/>}
+      </aside>}
+    </div>
+    <footer><span>Online: {people.map(p=>p.name).join(', ') || '–'}</span>
+      <time dateTime={new Date(lastSaved).toISOString()}>Last saved {savedTime(lastSaved,now)}</time>
+    </footer>
+  </div>
 }

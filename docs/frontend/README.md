@@ -107,3 +107,9 @@ The editor and dashboard show participant initials with names in the same color 
 ## Screen 2 · Documents
 
 The dashboard uses the five columns from page 3 and an actions menu per row. On screens up to 760 pixels wide, each document stacks its labeled details. Titles and names can wrap, as can groups of online avatars. The account menu contains Refresh and Sign out.
+
+## Screen 3 · Editor and presence
+
+Dashboard supplies the document list, title actions and recovery feedback. Switching documents mounts a fresh Editor keyed by document ID. The toolbar and footer use the same participant list. Save time starts from document metadata and advances on server acknowledgements or remote edits. The Comments count comes from the discussion list.
+
+The sidebar becomes a drawer at 800 px and below. Long titles shorten in navigation and wrap in the page heading. CodeMirror wraps long lines. Remote name labels move left near the edge of the writing area. Comments, history and sharing use one panel at a time.
