@@ -1,0 +1,34 @@
+.room-panel[data-panel=comments] { position:static; width:clamp(265px,29.2vw,370px); background:#f9fafc; box-shadow:none; padding:18px }
+.room-panel[data-panel=comments] .close-panel { padding:0 6px; color:#58657e; background:none; font-size:18px; line-height:22px }
+.room-panel .comments { background:transparent }
+.room-panel .comments h2 { margin:0 0 14px; font-size:16.5px }
+.comments .thread { background:white; border:1px solid #d8dfeb; border-radius:13px; padding:14px; margin:0 0 20px }
+.comments .thread[data-orphan=true] { background:#fff9fa; border-color:#f7b9c4 }
+.thread-meta,.original,.resolved { color:#53617a; font-size:14px; line-height:1.55 }
+.thread-meta strong { background:#fdecef; color:#c41e3a; padding:3px 9px; border-radius:6px }
+.thread-meta button.quote { display:inline; max-width:100%; padding:0; margin:0; border-radius:0; font:inherit; background:none; color:inherit; text-align:left; overflow-wrap:anywhere }
+.thread-meta button.quote:hover { text-decoration:underline }
+.comments .thread-message p { margin:3px 0 0; color:#192132; line-height:1.45; font-size:16px }
+.thread-message + .thread-message { border-top:1px solid #e9edf5; margin-top:12px; padding-top:9px }
+.thread-actions,.original,.comments form,.resolved { margin-top:10px }
+.thread-actions { display:flex; gap:18px; flex-wrap:wrap }
+.resolved { display:block; color:#167034 }
+.comments button.text-action,.inline-composer button.text-action { color:#2856d6; background:none; margin:0; padding:0; font-size:16px; font-weight:650 }
+.comments button.text-action:hover,.inline-composer button.text-action:hover { text-decoration:underline }
+.comments form .text-action,.inline-composer form .text-action { margin-left:12px }
+.writing-page .comment-highlight,.writing-page .comment-highlight::selection { background:#fff2bf; border-bottom:2px solid #e2ae20; color:inherit }
+.inline-composer { padding:24px 0 2px; white-space:normal; font:16px/1.5 system-ui,sans-serif; letter-spacing:normal }
+.inline-composer form { padding:14px; max-width:388px; background:white; border:1px solid #d8dfeb; border-radius:13px; box-shadow:0 8px 24px #17263e24 }
+.inline-composer label { margin:0 0 10px; font-size:16px; font-weight:700; color:#1c2332 }
+.inline-composer textarea,.comments form textarea { display:block; padding:11px 14px; margin:10px 0; border:1px solid #c6d0e3; border-radius:9px; font:400 16px/1.45 system-ui,sans-serif; color:#192132; min-height:47px; max-height:170px; resize:none; field-sizing:content; overflow-wrap:anywhere }
+.inline-composer textarea::placeholder { color:#66718b }
+.inline-composer button:first-of-type { padding:9px 16px; font-size:16px; background:#315ad5; border-radius:9px; opacity:1 }
+@media(max-width:800px){
+  .room-body:has([data-panel=comments]) { flex-direction:column }
+  .room-panel[data-panel=comments] { width:100%; max-height:38%; padding:12px 16px; border-left:0; border-top:1px solid #d8dfeb }
+  .room-panel .comments h2 { margin-bottom:8px }
+  .inline-composer { padding:14px 0 }
+  .comments .thread { margin-bottom:12px }
+}
+
+.room-body:has([data-panel=comments]) .cm-scroller { letter-spacing:.6px }

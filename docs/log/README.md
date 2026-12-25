@@ -159,3 +159,7 @@ Updated the editor using page 4 of the screen guide. Added the document sidebar,
 ## Screen 3 · Typing stability
 
 The badge shows Syncing immediately and returns to Saved after 600 ms without another sync following acknowledgement. The network and local persistence still handle each edit immediately. Only offline edits show a pending count above the document. The toolbar uses larger mirrored undo and redo arrows. Chrome checks measure the toolbar and text position throughout a typing burst.
+
+## Screen 4 · Comments
+
+Matched page 5 with a yellow selection, inline composer, threaded replies, resolve controls and an orphaned state. Kept existing server roles and Yjs anchors. Added browser checks for long quotes, names and messages at six widths from 320 to 1280 px.

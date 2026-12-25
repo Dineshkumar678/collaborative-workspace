@@ -267,18 +267,18 @@ test('discussions follow selected text and preserve the conversation after delet
   for (const key of ['ArrowRight','ArrowRight','Shift+ArrowRight','Shift+ArrowRight']) await editor.press(key)
   await expect(page.getByLabel('Discussion message')).toBeVisible()
   await page.getByLabel('Discussion message').fill('Check this passage')
-  await page.getByRole('button',{name:'Post message'}).click()
+  await page.getByRole('button',{name:'Comment',exact:true}).click()
   await expect(page.getByText('Check this passage')).toBeVisible()
   await page.getByRole('button',{name:'Show passage'}).click()
   await editor.press('ArrowLeft')
   await editor.press('Delete')
   await expect(page.getByRole('button',{name:'Show passage'})).toBeVisible()
   await editor.press('Delete')
-  await expect(page.getByText('Orphaned passage')).toBeVisible()
+  await expect(page.getByText('Orphaned')).toBeVisible()
   await expect(page.getByText('CD',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Reply',exact:true}).click()
   await page.getByLabel('Discussion message').fill('Handled')
-  await page.getByRole('button',{name:'Post message'}).click()
+  await page.getByRole('button',{name:'Post reply'}).click()
   await page.getByRole('button',{name:'Resolve',exact:true}).click()
   await expect(page.getByText('Resolved',{exact:true})).toBeVisible()
 })
@@ -418,6 +418,56 @@ test('editor fits long titles, participant names and unbroken text',async({page}
     await page.getByRole('button',{name:'All documents'}).click()
     await expect(page.getByRole('heading',{name:'Your documents'})).toBeVisible()
   } finally {
+    await page.request.delete(path,{headers})
+    await page.request.delete(base+'/api/session',{headers})
+  }
+})
+
+test('comment layout keeps long passages and replies inside the editor and thread panel',async({page})=>{
+  const base=process.env.BASE_URL || 'http://127.0.0.1:8080'
+  const headers={'X-Workspace':'1'}
+  await page.goto(base)
+  await page.request.post(base+'/api/session',{headers,data:{displayName:'Commenter-'+randomUUID()}})
+  const {id}=await (await page.request.post(base+'/api/documents',{headers})).json()
+  const path=base+'/api/documents/'+id
+  try{
+    await page.reload()
+    await page.getByRole('button',{name:'Untitled document',exact:true}).click()
+    await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    const editor=page.getByLabel('Document content')
+    const quote='Q'.repeat(100)
+    await editor.fill(quote+' end')
+    await expect(page.locator('[data-status=Saved]')).toBeVisible()
+    const select=async()=>{
+      await page.locator('.cm-line').first().dblclick({position:{x:5,y:9}})
+      await expect(page.locator('.comment-highlight')).toHaveText(quote)
+    }
+    await select()
+    await page.getByPlaceholder('Write a comment…').fill('A'.repeat(450))
+    await page.getByRole('button',{name:'Comment',exact:true}).click()
+    await page.getByRole('button',{name:'Reply',exact:true}).click()
+    await page.getByPlaceholder('Write a reply…').fill('B'.repeat(420))
+    await page.getByRole('button',{name:'Post reply'}).click()
+    await expect(page.locator('.thread-message')).toHaveCount(2)
+    await expect(page.getByRole('button',{name:'Comments 1'})).toBeVisible()
+    await select()
+    for(const width of [320,375,768,801,960,1280]){
+      await page.setViewportSize({width,height:740})
+      const form=page.locator('.inline-composer form')
+      await form.scrollIntoViewIfNeeded()
+      await expect(form).toBeInViewport()
+      const card=await form.boundingBox()
+      const panel=await page.locator('.room-panel').boundingBox()
+      if(width<=800)expect(card!.y+card!.height).toBeLessThanOrEqual(panel!.y+1)
+      else expect(card!.x+card!.width).toBeLessThanOrEqual(panel!.x)
+      const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.writing-page,.cm-scroller,.room-panel,.thread,.inline-composer')]
+        .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className))
+      expect(overflow,'width '+width).toEqual([])
+    }
+    await page.getByRole('button',{name:'Resolve',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Comments 0'})).toBeVisible()
+    await expect(page.getByRole('button',{name:'Reply',exact:true})).toHaveCount(0)
+  }finally{
     await page.request.delete(path,{headers})
     await page.request.delete(base+'/api/session',{headers})
   }

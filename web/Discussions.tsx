@@ -1,43 +1,86 @@
 import {useEffect,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {request} from './Sharing'
+import './comments.css'
 
 export interface Selection {start:string,end:string,quote:string}
 interface Thread extends Selection {id:string,resolved:boolean,mine:boolean,messages:{id:string,body:string,author:string,at:string}[]}
-interface Props {onCount:(count:number)=>void,id:string,role:string,revision:number,selection:Selection|null,dismiss:()=>void,locate:(t:Selection,jump?:boolean)=>boolean}
-export function Discussions({onCount,id,role,revision,selection,dismiss,locate}:Props) {
+interface Props {
+  composer:HTMLElement
+  onCount:(count:number)=>void
+  id:string
+  role:string
+  revision:number
+  selection:Selection|null
+  dismiss:()=>void
+  locate:(t:Selection,jump?:boolean)=>boolean
+}
+
+export function Discussions({composer,onCount,id,role,revision,selection,dismiss,locate}:Props) {
   const path='documents/'+id+'/threads'
   const [threads,setThreads]=useState<Thread[]>([])
   const [body,setBody]=useState('')
-  const [target,setTarget]=useState<Selection|string|null>(null)
+  const [reply,setReply]=useState('')
+  const [replyTo,setReplyTo]=useState('')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [refresh,setRefresh]=useState(0)
   useEffect(()=>{
     let active=true
-    request(path).then(rows=>{if(active){setThreads(rows);onCount(rows.filter((t:Thread)=>!t.resolved).length)}}).catch(()=>{if(active)setError('Unable to load discussions.')})
+    request(path).then(rows=>{
+      if(active){
+        setThreads(rows)
+        onCount(rows.filter((t:Thread)=>!t.resolved).length)
+      }
+    }).catch(()=>{if(active)setError('Unable to load discussions.')})
     return ()=>{active=false}
   },[path,revision,refresh,onCount])
   const write=role==='commenter'||role==='editor'||role==='owner'
-  const activeTarget=target ?? selection
-  async function submit(url:string,data:object) {
+  async function submit(url:string,data:object,done?:()=>void) {
     setBusy(true);setError('')
-    try {await request(url,'POST',data);setTarget(null);dismiss();setBody('');setRefresh(v=>v+1)}
+    try {await request(url,'POST',data);done?.();setRefresh(v=>v+1)}
     catch(e){setError((e as Error).message)} finally {setBusy(false)}
   }
-  return <section><h2>Comments</h2>
-    {activeTarget && write && <form onSubmit={e=>{e.preventDefault();void submit(typeof activeTarget==='string'?path+'/'+activeTarget+'/replies':path,typeof activeTarget==='string'?{body}:{...activeTarget,body})}}>
-      {typeof activeTarget!=='string' && <blockquote>{activeTarget.quote}</blockquote>}
-      <label>Discussion message<textarea value={body} onChange={e=>{setTarget(activeTarget);setBody(e.target.value)}}/></label>
-      <button disabled={busy||!body.trim()||[...body.trim()].length>2000}>Post message</button>
-      <button type="button" className="quiet" onClick={()=>{setTarget(null);dismiss();setBody('')}}>Cancel</button>
-    </form>}
-    {threads.map(t=><article key={t.id}><blockquote>{t.quote}</blockquote>
-      {locate(t) ? <button className="quiet" onClick={()=>locate(t,true)}>Show passage</button> : <span>Orphaned passage</span>}
-      {t.resolved && <strong> Resolved</strong>}
-      {t.messages.map(m=><p key={m.id}><b>{m.author}</b> <time dateTime={m.at}>{new Date(m.at).toLocaleString()}</time><br/>{m.body}</p>)}
-      {!t.resolved && write && <button onClick={()=>{setTarget(t.id);setBody('')}}>Reply</button>}
-      {!t.resolved && write && (role!=='commenter'||t.mine) && <button disabled={busy} onClick={()=>submit(path+'/'+t.id+'/resolve',{})}>Resolve</button>}
-    </article>)}
+  function cancelReply(){setReplyTo('');setReply('')}
+  function cancelComment(){dismiss();setBody('')}
+  function message(value:string,change:(s:string)=>void,placeholder:string){
+    return <textarea aria-label="Discussion message" rows={1} placeholder={placeholder} value={value}
+      disabled={busy} maxLength={2000} onChange={e=>change(e.target.value)}/>
+  }
+  return <section className="comments"><h2>Comments</h2>
+    {selection && write && createPortal(
+      <div className="inline-composer">
+        <form onSubmit={e=>{e.preventDefault();void submit(path,{...selection,body},cancelComment)}}>
+          <label>Add a comment{message(body,setBody,'Write a comment…')}</label>
+          <button disabled={busy||!body.trim()}>Comment</button>
+          {body && <button type="button" className="text-action" onClick={cancelComment}>Cancel</button>}
+        </form>
+      </div>,composer)}
     {error && <p role="alert">{error}</p>}
+    {!threads.length && <p>{write?'Select text to start a discussion.':'No comments yet.'}</p>}
+    {threads.map(t=>{
+      const orphan=!locate(t)
+      return <article className="thread" key={t.id} data-orphan={orphan}>
+        {t.messages.map((m,index)=><div className="thread-message" key={m.id}>
+          <div className="thread-meta"><span title={new Date(m.at).toLocaleString()}>{m.author}</span>
+            {index===0 && <> · {orphan ? <strong>Orphaned</strong> :
+              <button className="quote" aria-label="Show passage" title={t.quote} onClick={()=>{dismiss();locate(t,true)}}>on “{t.quote}”</button>}</>}
+          </div>
+          <p>{m.body}</p>
+        </div>)}
+        {orphan && <div className="original">Original text: “<span>{t.quote}</span>” (deleted)</div>}
+        {t.resolved ? <strong className="resolved">Resolved</strong> : write && <>
+          {replyTo===t.id ? <form onSubmit={e=>{e.preventDefault();void submit(path+'/'+t.id+'/replies',{body:reply},cancelReply)}}>
+            {message(reply,setReply,'Write a reply…')}
+            <button disabled={busy||!reply.trim()}>Post reply</button>
+            <button type="button" className="text-action" onClick={cancelReply}>Cancel</button>
+          </form> : <div className="thread-actions">
+            <button className="text-action" onClick={()=>{dismiss();setReplyTo(t.id);setReply('')}}>Reply</button>
+            {(role!=='commenter'||t.mine) && <button className="text-action" disabled={busy}
+              onClick={()=>submit(path+'/'+t.id+'/resolve',{})}>Resolve</button>}
+          </div>}
+        </>}
+      </article>
+    })}
   </section>
 }

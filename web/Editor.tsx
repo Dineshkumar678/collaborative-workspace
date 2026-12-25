@@ -6,6 +6,7 @@ import { acknowledge, isolate, readReplica, record } from './offline'
 import { Participants,type Participant } from './Participants'
 import { Sharing } from './Sharing'
 import { History } from './History'
+import { commentWidget,showComposer } from './commentWidget'
 import { Discussions, type Selection } from './Discussions'
 import * as Y from 'yjs'
 import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
@@ -77,7 +78,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   },[])
   useEffect(()=>setLastSaved(t=>Math.max(t,Date.parse(updatedAt))),[updatedAt])
   const host = useRef<HTMLDivElement>(null)
-  const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
+  const actions = useRef<{undo:()=>void,redo:()=>void,text:()=>string,compose:(selection:Selection|null,element:HTMLElement)=>void,selection:()=>Selection|null,locate:(t:Selection,jump?:boolean)=>boolean} | undefined>(undefined)
   const [status,setStatus] = useState('Connecting…')
   const [role,setRole] = useState('')
   const marker=useRef<string|null>(null)
@@ -85,6 +86,7 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
   const [historyRevision,refreshHistory]=useState(0)
   const [discussionRevision,refreshDiscussions]=useState(0)
   const [,refreshAnchors]=useState(0)
+  const [composer]=useState(()=>document.createElement('div'))
   const [selectedPassage,setSelectedPassage]=useState<Selection|null>(null)
   const [storageError,setStorageError]=useState(false)
   const [pendingCount,setPendingCount]=useState(0)
@@ -103,17 +105,33 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     manager.on('stack-item-popped',updateUndo)
     const permission = new Compartment()
     const permissions = (write:boolean) => [EditorState.readOnly.of(!write),EditorView.editable.of(write), keymap.of(write ? yUndoManagerKeymap : [])]
+    // Opening the sidebar rewraps the paragraph. Wait until the drag ends.
+    let dragging=false
+    let selectionPending=false
+    function publishSelection(){
+      const selection=actions.current?.selection() ?? null
+      setSelectedPassage(selection)
+      if(selection && roleName!=='viewer')setPanel('comments')
+    }
+    function endDrag(){
+      dragging=false
+      if(selectionPending)publishSelection()
+      selectionPending=false
+    }
     const view = new EditorView({parent:host.current!,extensions:[
-      permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
+      commentWidget,permission.of(permissions(false)),yCollab(text,awareness,{undoManager:manager}),keymap.of(defaultKeymap),EditorView.lineWrapping,
       EditorView.contentAttributes.of({'aria-label':'Document content',tabindex:'0'}),
+      EditorView.domEventObservers({mousedown:event=>{if(event.button===0)dragging=true}}),
       EditorView.updateListener.of(update=>{
-        if(update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select'))){
-          const selection=actions.current?.selection() ?? null
-          setSelectedPassage(selection)
-          if(selection && roleName!=='viewer')setPanel('comments')
+        if(update.docChanged && update.transactions.some(tr=>tr.isUserEvent('input')||tr.isUserEvent('delete')))setSelectedPassage(null)
+        if(!composer.contains(document.activeElement) && update.selectionSet && update.transactions.some(tr=>tr.isUserEvent('select'))){
+          if(dragging)selectionPending=true
+          else publishSelection()
         }
       })
     ]})
+    window.addEventListener('mouseup',endDrag)
+    window.addEventListener('blur',endDrag)
     // Yjs positions the name at the caret, even at the end of a line.
     const fitNames=()=>{
       const edge=view.dom.getBoundingClientRect().right
@@ -126,6 +144,12 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     cursorChanges.observe(view.contentDOM,{childList:true,subtree:true,characterData:true})
     const resize=new ResizeObserver(fitNames)
     resize.observe(view.dom)
+    function range(t:Selection){
+      const index=(s:string)=>Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(decode(s)),doc)
+      const from=index(t.start),to=index(t.end)
+      if(from?.type!==text || to?.type!==text || from.index>=to.index)return null
+      return {from:from.index,to:to.index}
+    }
     actions.current={undo:()=>manager.undo(),redo:()=>manager.redo(),text:()=>text.toString(),
       selection:()=>{
         const {from,to}=view.state.selection.main
@@ -133,11 +157,14 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         const anchor=(index:number,assoc:number)=>encode(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text,index,assoc)))
         return {start:anchor(from,0),end:anchor(to,-1),quote:text.toString().slice(from,to)}
       },
+      compose:(selection,element)=>{
+        const span=selection && range(selection)
+        view.dispatch({effects:showComposer.of(span ? {...span,element} : null)})
+      },
       locate:(t,jump)=>{
-        const index=(s:string)=>Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(decode(s)),doc)
-        const from=index(t.start),to=index(t.end)
-        if(from?.type!==text || to?.type!==text || from.index>=to.index)return false
-        if(jump){view.dispatch({selection:{anchor:from.index,head:to.index},scrollIntoView:true});view.focus()}
+        const span=range(t)
+        if(!span)return false
+        if(jump){view.dispatch({selection:{anchor:span.from,head:span.to},scrollIntoView:true});view.focus()}
         return true
       }
     }
@@ -273,9 +300,18 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
     function offline(){if(ws && ws.readyState!==WebSocket.CLOSED)ws.close()}
     window.addEventListener('offline',offline)
     return ()=>{ window.removeEventListener('offline',offline); stopped=true;clearTimeout(retry);clearTimeout(cursorTimer);if(ws){ws.onmessage=null;ws.close()}
+      window.removeEventListener('mouseup',endDrag)
+      window.removeEventListener('blur',endDrag)
       cursorChanges.disconnect();resize.disconnect()
       view.destroy();manager.destroy();awareness.destroy();doc.destroy() }
   },[id,name,replica])
+  const composing=panel==='comments' && role!=='viewer' && selectedPassage
+  useEffect(()=>{
+    actions.current?.compose(composing || null,composer)
+    if(!composing)return
+    const frame=requestAnimationFrame(()=>composer.scrollIntoView({block:'nearest'}))
+    return ()=>cancelAnimationFrame(frame)
+  },[composer,composing,replica])
   const editable=role==='editor'||role==='owner'
   function download(){
     const url=URL.createObjectURL(new Blob([actions.current?.text() ?? ''],{type:'text/markdown'}))
@@ -313,10 +349,10 @@ export function Editor({id,title,name,updatedAt,titleControl,sidebar,feedback}:E
         <h1>{title}</h1>
         <div className="editor" ref={host}/>
       </div>
-      {role && <aside hidden={!panel || panel==='documents'} className="room-panel">
+      {role && <aside hidden={!panel || panel==='documents'} className="room-panel" data-panel={panel}>
         <button className="quiet close-panel" aria-label="Close panel" onClick={()=>setPanel(undefined)}>×</button>
         <div hidden={panel!=='comments'}>
-          <Discussions id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
+          <Discussions composer={composer} id={id} role={role} revision={discussionRevision} onCount={setCount} selection={selectedPassage} dismiss={()=>setSelectedPassage(null)} locate={(t,jump)=>actions.current?.locate(t,jump) ?? false}/>
         </div>
         <History id={id} role={role} revision={historyRevision} saved={status==='Saved'} open={panel==='history'}/>
         {role==='owner' && <Sharing id={id} open={panel==='share'}/>}

@@ -113,3 +113,9 @@ The dashboard uses the five columns from page 3 and an actions menu per row. On 
 Dashboard supplies the document list, title actions and recovery feedback. Switching documents mounts a fresh Editor keyed by document ID. The toolbar and footer use the same participant list. Save time starts from document metadata and advances on server acknowledgements or remote edits. The Comments count comes from the discussion list.
 
 The sidebar becomes a drawer at 800 px and below. Long titles shorten in navigation and wrap in the page heading. CodeMirror wraps long lines. Remote name labels move left near the edge of the writing area. Comments, history and sharing use one panel at a time.
+
+## Screen 4 · Comments
+
+A CodeMirror mark highlights the selection. A block widget after the selected paragraph hosts the React comment form without inserting its contents into Yjs. Mouse selection finishes before opening the sidebar so the line wrapping stays stable during a drag. The thread list stacks below the editor at 800 px and narrower. Each panel scrolls independently.
+
+The quoted passage links back to its current Yjs range. Orphaned threads show the deleted quote and retain their reply and resolve actions. Resolved threads remain readable and leave the open count.

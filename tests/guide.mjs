@@ -91,7 +91,7 @@ try{
   await editor.press('Shift+ArrowRight')
   await expect(guest.getByLabel('Discussion message')).toBeVisible()
   await guest.getByLabel('Discussion message').fill('Selection opened the discussion')
-  await guest.getByRole('button',{name:'Post message'}).click()
+  await guest.getByRole('button',{name:'Comment',exact:true}).click()
   await owner.getByRole('button',{name:/Comments/}).click()
   await expect(owner.getByText('Selection opened the discussion')).toBeVisible()
 
@@ -132,7 +132,7 @@ try{
       const composer=reader.getByLabel('Discussion message')
       await expect(composer).toBeVisible()
       await composer.fill('Mouse selected passage')
-      await reader.getByRole('button',{name:'Post message'}).click()
+      await reader.getByRole('button',{name:'Comment',exact:true}).click()
       await expect(owner.getByText('Mouse selected passage')).toBeVisible()
     }else{
       await expect(reader.getByLabel('Discussion message')).toHaveCount(0)

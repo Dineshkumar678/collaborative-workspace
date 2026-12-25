@@ -78,7 +78,7 @@ In a second terminal run `BASE_URL=http://localhost:8081 node tests/smoke.mjs`. 
 
 ## Sprint 5 discussions
 
-Select a passage with the mouse or keyboard to open its comment box. The editor keeps the selection while you write. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. **Show passage** follows the surviving text. If the passage disappears, its original quote and messages remain visible.
+Select text to open **Add a comment** below the paragraph. Type a message and choose **Comment**. The highlighted passage stays visible while you write. The **Comments** count shows unresolved threads. On small screens the thread list sits below the editor. Joined readers can follow the conversation. Commenters can reply and resolve their own discussions. Editors and owners can resolve any discussion. Select the quoted text in a thread to jump to the surviving passage. If the passage disappears, the thread is marked **Orphaned** and retains its original quote and messages.
 
 ## Sprint 6 version history
 
