@@ -21,7 +21,7 @@ If the first command cannot connect, start Docker and try again. If your system 
 curl -fsSL https://raw.githubusercontent.com/Dineshkumar678/collaborative-workspace/main/compose.hub.yaml | docker compose -f - up -d --wait
 ```
 
-Wait for both `postgres` and `app` to report **Healthy**. The public image supports Linux AMD64 (Intel and AMD) and ARM64 (including Apple Silicon). Compose selects the correct architecture and uses `dineshkumar678/folio-workspace:6f1b46f` for a reproducible demo. The `latest` tag is also available.
+Wait for both `postgres` and `app` to report **Healthy**. The public image supports Linux AMD64 (Intel and AMD) and ARM64 (including Apple Silicon). Compose selects the correct architecture and uses `dineshkumar678/folio-workspace:b61aced` for a reproducible demo. The `latest` tag is also available.
 
 ## 3. Open the workspace
 

@@ -14,7 +14,7 @@ services:
       timeout: 3s
       retries: 30
   app:
-    image: dineshkumar678/folio-workspace:6f1b46f
+    image: dineshkumar678/folio-workspace:b61aced
     depends_on:
       postgres:
         condition: service_healthy
